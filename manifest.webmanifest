@@ -1,0 +1,31 @@
+{
+  "name": "Pegel Dümmer",
+  "short_name": "Pegel Dümmer",
+  "description": "Wasserstand des Dümmers (Pegel Dümmer-Ost) mit Soll, Wetter, Regatten und Jahresvergleich",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "lang": "de",
+  "background_color": "#12394a",
+  "theme_color": "#12394a",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
