@@ -269,5 +269,12 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
       redraw();
     },
     view,
+    // Anteil der vermessenen Seefläche, der beim Wasserstand level mindestens depth Meter tief ist
+    share(level, depth) {
+      const off = OFF - (level - meta.level);
+      let all = 0, ok = 0;
+      for (let i = 0; i < z.length; i++) if (measured(z[i])) { all++; if (-(z[i] + off) >= depth) ok++; }
+      return all ? ok / all : 0;
+    },
   };
 }

@@ -194,12 +194,11 @@
     <div class="controls">
       <label>Wasserstand <input type="range" id="seePegel" min="150" max="240" step="1" style="vertical-align:middle"> <b id="seePegelTxt"></b></label>
       <button type="button" class="ctl" id="seeNow">aktuell</button>
-      <label>flacher als <select id="seeFlach" aria-label="Flachwasser markieren">
-        <option value="0">nichts</option><option value="0.5">0,5 m</option><option value="0.8" selected>0,8 m</option>
-        <option value="1">1,0 m</option><option value="1.2">1,2 m</option></select> markieren</label>
+      <label>Boot <select id="seeFlach" aria-label="Bootsklasse: zu flache Stellen markieren"><option value="0">keines</option></select></label>
       <button type="button" class="ctl" id="seeTop">Draufsicht</button>
       <button type="button" class="ctl" id="seePersp">Schrägansicht</button>
     </div>
+    <div class="note" id="seeShare" style="margin:6px 0"></div>
     <div class="tlwrap">
       <div id="seeMap" style="height:min(72vh,620px);border-radius:10px;overflow:hidden;touch-action:none"></div>
       <div class="tlbadge" id="tlBadge" hidden></div>
@@ -1379,6 +1378,7 @@ function initTimelapse(){
       const badge=$("tlBadge"); badge.hidden=false;
       badge.innerHTML = `<b>${d}</b>${fm(nnM(o.v))} m ü. NN · Tiefe ${fm(tiefeM(o.v))} m<br>${dev>=0?"+":"−"}${fm(Math.abs(dev),0)} cm ${dev>=0?"über":"unter"} Soll`;
       window.seeSetzen?.(o.v, `Zeitraffer: Stand am ${d}`);
+      const anteil = window.seeAnteil?.(); if(anteil) badge.innerHTML += `<br>${anteil}`;
     }
     tlChart.draw();
   }
@@ -1416,6 +1416,7 @@ function initTimelapse(){
   btn.addEventListener("click",play);
   $("tlDur").addEventListener("change",()=>{ if(tlRaf){ stop(); play(); } });
   pos.addEventListener("input",()=>{ stop(); show(+pos.value,true); });
+  window.tlNeu = ()=>{ if(!$("tlBadge").hidden) show(tlI,true); };               // Bootswahl geändert
   window.tlStop = ()=>{ stop(); $("tlBadge").hidden=true; };                    // Wasserstand-Regler / "aktuell" beenden den Zeitraffer
   $("tlBar").hidden=false; $("tlChartBox").hidden=false;
   load(sel.value);
@@ -1434,18 +1435,41 @@ const el = id => document.getElementById(id), comma = (x, d = 2) => x.toFixed(d)
 let see = null, gewaehlt = null;
 const cm = () => gewaehlt ?? window.seeAktuell ?? 200;
 const nn = () => 35 + cm() / 100;                            // Pegelnullpunkt NN + 35 m
+let bootGefuellt = false;
+function boote() {
+  if (bootGefuellt || typeof boats === "undefined" || !boats.length) return;
+  bootGefuellt = true;
+  let merk = null; try { merk = localStorage.getItem("seeBoot"); } catch (e) {}
+  for (const b of boats.filter(b => b.tiefgang_m != null).sort((x, y) => x.tiefgang_m - y.tiefgang_m)) {
+    const o = new Option(`${b.name} (${comma(b.tiefgang_m)} m)`, b.tiefgang_m);
+    o.dataset.name = b.name;
+    el("seeFlach").add(o);
+    if (b.name === merk) o.selected = true;
+  }
+}
+const bootName = () => el("seeFlach").selectedOptions[0]?.dataset.name ?? null;
+window.seeAnteil = () => {
+  const d = +el("seeFlach").value;
+  return see && d ? `${bootName()}: auf ${Math.round(see.share(nn(), d) * 100)} % der Seefläche tief genug` : "";
+};
 function zeigen() {
+  boote();
   el("seePegel").value = cm();
   el("seePegelTxt").textContent = `${comma(nn())} m ü. NN`;
   if (!see) return;
   see.setLevel(nn(), +el("seeFlach").value);
+  el("seeShare").textContent = window.seeAnteil() ? `${window.seeAnteil()} (Tiefgang ohne Sicherheitsreserve, geschätzt). Schraffiert = zu flach.` : "";
   el("seeInfo").textContent = gewaehlt == null || gewaehlt === window.seeAktuell ? "Stand beim aktuellen Pegel" : "Angenommener Wasserstand";
 }
 window.seeZeigen = zeigen;
 window.seeSetzen = (v, text) => { gewaehlt = v; zeigen(); el("seeInfo").textContent = text; };
 el("seePegel").oninput = e => { window.tlStop?.(); gewaehlt = +e.target.value; zeigen(); };
 el("seeNow").onclick = () => { window.tlStop?.(); gewaehlt = null; zeigen(); };
-el("seeFlach").onchange = zeigen;
+el("seeFlach").onchange = () => {
+  try { localStorage.setItem("seeBoot", bootName() ?? ""); } catch (e) {}
+  zeigen();
+  window.tlNeu?.();
+};
 zeigen();
 new IntersectionObserver((entries, observer) => {
   if (!entries.some(e => e.isIntersecting)) return;
@@ -1456,7 +1480,7 @@ new IntersectionObserver((entries, observer) => {
     el("seePersp").onclick = () => map.view(false);
     const sw = (c, t) => `<span style="font-size:.8rem"><span style="display:inline-block;width:12px;height:12px;background:${c};border:1px solid var(--line);vertical-align:-2px"></span> ${t}</span>`;
     el("seeLegend").innerHTML = '<span class="boatslabel">Tiefe (m):</span>' + map.bands.map(([d, c]) => sw(c, comma(d, 1))).join(" ")
-      + " " + sw(map.flatColor, "schraffiert: flach") + " " + sw(map.dryColor, "trocken");
+      + " " + sw(map.flatColor, "schraffiert: zu flach für das Boot") + " " + sw(map.dryColor, "trocken");
     zeigen();
   }).catch(e => { el("seeInfo").textContent = "Die 3D-Karte konnte nicht geladen werden."; console.warn(e); });
 }, { rootMargin: "300px" }).observe(el("seeCard"));
