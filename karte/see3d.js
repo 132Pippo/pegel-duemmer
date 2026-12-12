@@ -117,6 +117,7 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
           else if (d < uFlat && fract((vXY.x + vXY.y) / 60.0) < 0.45) diffuseColor.rgb = ${glsl(FLAT)};
           float f = d / 0.25;                                              // Tiefenlinien alle 25 cm
           float line = 1.0 - smoothstep(0.0, 1.2, abs(fract(f - 0.5) - 0.5) / max(fwidth(f), 1e-5));
+          line *= step(1e-4, fwidth(f));                                 // ebene Fläche genau auf einem Linienwert: nicht ganz einfärben
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.01, 0.04, 0.10), line * 0.5);
         }`);
   };
