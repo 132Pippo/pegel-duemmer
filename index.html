@@ -114,6 +114,16 @@
   .rcall{font-size:.85rem;color:var(--muted);display:inline-flex;gap:4px;align-items:center;cursor:pointer}
   table.rct tfoot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0}
   table.rct .pos{color:var(--accent)} table.rct .neg{color:var(--soll-dev)}
+  /* Zeitraffer unter der 3D-Karte */
+  .tlwrap{position:relative}
+  .tlbadge{position:absolute;left:10px;top:10px;z-index:2;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;
+    padding:6px 12px;line-height:1.35;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:.85rem}
+  .tlbadge b{display:block;font-size:1.05rem}
+  .tlbar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:10px}
+  .tlbar select{font:inherit;font-size:.9rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}
+  .tlbar input[type=range]{flex:1;min-width:160px}
+  .tlbar .ctl{min-width:130px;font:inherit;font-size:.9rem;padding:6px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
+  .tlchart{position:relative;height:130px;margin-top:4px}
   .err{color:var(--up);padding:12px}
   @media (max-width:600px){.chartbox{height:340px}.rainbox{height:210px}.value{font-size:1.55rem}.seg button{padding:6px 6px;font-size:.86rem}}
 </style>
@@ -177,6 +187,37 @@
     </div>
     <div class="regtip" id="regTip"></div>
   </div>
+  <!-- 3D-Tiefenkarte: eigene Karte in karte/, Wassertiefe folgt dem gewählten Wasserstand -->
+  <div class="card" id="seeCard" style="margin-top:16px">
+    <h2 style="margin:0 0 4px;font-size:1.05rem">3D-Tiefenkarte</h2>
+    <div class="note" id="seeInfo">Karte wird geladen…</div>
+    <div class="controls">
+      <label>Wasserstand <input type="range" id="seePegel" min="150" max="240" step="1" style="vertical-align:middle"> <b id="seePegelTxt"></b></label>
+      <button type="button" class="ctl" id="seeNow">aktuell</button>
+      <label>flacher als <select id="seeFlach" aria-label="Flachwasser markieren">
+        <option value="0">nichts</option><option value="0.5">0,5 m</option><option value="0.8" selected>0,8 m</option>
+        <option value="1">1,0 m</option><option value="1.2">1,2 m</option></select> markieren</label>
+      <button type="button" class="ctl" id="seeTop">Draufsicht</button>
+      <button type="button" class="ctl" id="seePersp">Schrägansicht</button>
+    </div>
+    <div class="tlwrap">
+      <div id="seeMap" style="height:min(72vh,620px);border-radius:10px;overflow:hidden;touch-action:none"></div>
+      <div class="tlbadge" id="tlBadge" hidden></div>
+    </div>
+    <div class="tlbar" id="tlBar" hidden>
+      <button type="button" class="ctl" id="tlPlay">&#9654; Abspielen</button>
+      <label>Jahr <select id="tlYear"></select></label>
+      <label>Dauer <select id="tlDur"><option value="60">1 Minute</option><option value="30" selected>30 Sekunden</option><option value="15">15 Sekunden</option></select></label>
+      <input type="range" id="tlPos" min="0" max="364" value="0" step="1" aria-label="Tag im Jahr">
+    </div>
+    <div class="tlchart" id="tlChartBox" hidden><canvas id="tlChart"></canvas></div>
+    <div class="note" id="seeTip" style="text-align:center;margin-top:6px">Auf den See tippen für die Tiefe an dieser Stelle.</div>
+    <div class="boats" id="seeLegend" style="justify-content:center"></div>
+    <div class="note">Verschieben mit einem Finger bzw. links ziehen, zoomen und drehen mit zwei Fingern bzw. Mausrad und rechter Taste. Höhen 4-fach überzeichnet.<br>
+      Seeboden: NLWKN, Tiefenvermessung per Echolot 2018/19, aus den veröffentlichten Karten abgelesen und geglättet. Am Ufer ist die Tiefe nur geschätzt. <b>Nicht zur Navigation.</b><br>
+      Gelände: © GeoBasis-DE/LGLN (CC BY 4.0), Daten geändert. Gebäude, Straßen, Bahn und Gewässer: © OpenStreetMap-Mitwirkende (ODbL). Darstellung: <a href="karte/LICENSE" target="_blank" rel="noopener">three.js (MIT)</a>.</div>
+  </div>
+
   <!-- Regatta-Vergleich: Pegel und Wassertiefe zu wiederkehrenden Regatten über die Jahre -->
   <div class="card" id="rcCard" style="margin-top:16px;display:none">
     <div class="rchead"><h2>Regatta-Vergleich</h2>
@@ -992,6 +1033,7 @@ function summary(){
   $("cur").innerHTML = `${fm(nnM(lastP.v))} <small>m ü. NN</small>`;
   $("curNN").textContent = `Pegel ${lastP.v} cm · Stand ${fmtDT.format(lastP.t)}`;
   $("depth").innerHTML = `${fm(tiefeM(lastP.v))} <small>m</small>`;
+  window.seeAktuell = lastP.v; window.seeZeigen?.();
   const sc = sollCmAt(lastP.t);
   if(sc!==null){
     const d = Math.round((lastP.v - sc)*10)/10;                       // über Soll = blau, unter Soll = rot
@@ -1310,11 +1352,114 @@ function initRegCmp(){
   rcRender();
 }
 
+
+/* ---- Zeitraffer: Tageswerte eines Jahres auf der 3D-Karte abspielen, mit Jahreskurve und Soll ---- */
+let tlDays = [], tlI = 0, tlRaf = 0, tlChart = null;
+function initTimelapse(){
+  const lv = new Map(hist.map(p=>[p.t,p.v]));
+  for(const p of bucket(all,864e5)) if(!lv.has(p.x)) lv.set(p.x,p.y);          // Archiv: Tagesmittel
+  const years = new Map();
+  for(const [t,v] of lv){ const y=new Date(t).getUTCFullYear(); if(!years.has(y)) years.set(y,[]); years.get(y).push({t,v}); }
+  const list = [...years.keys()].filter(y=>years.get(y).length>=20).sort((a,b)=>b-a);
+  if(!list.length) return;
+  years.forEach(a=>a.sort((x,y)=>x.t-y.t));
+  const sel=$("tlYear"), pos=$("tlPos"), btn=$("tlPlay");
+  sel.innerHTML = list.map(y=>`<option value="${y}">${y}${years.get(y).length<360?` (${years.get(y).length} Tage)`:""}</option>`).join("");
+  sel.value = list.find(y=>years.get(y).length>=360) ?? list[0];
+  const cursor = {id:"tlCursor",afterDatasetsDraw(ch){
+    const o=tlDays[tlI], a=ch.chartArea; if(!o||!a) return;
+    const x=ch.scales.x.getPixelForValue(o.t), y=ch.scales.y.getPixelForValue(o.v), c=ch.ctx;
+    c.save(); c.strokeStyle=css("--text"); c.lineWidth=1.2; c.beginPath(); c.moveTo(x,a.top); c.lineTo(x,a.bottom); c.stroke();
+    c.fillStyle=css("--accent"); c.beginPath(); c.arc(x,y,4.5,0,2*Math.PI); c.fill(); c.restore();
+  }};
+  function show(i, onMap){
+    tlI = Math.max(0, Math.min(tlDays.length-1, i)); pos.value = tlI;
+    const o=tlDays[tlI], dev=o.v - sollCmAt(o.t), d=fDate.format(o.t);
+    if(onMap){
+      const badge=$("tlBadge"); badge.hidden=false;
+      badge.innerHTML = `<b>${d}</b>${fm(nnM(o.v))} m ü. NN · Tiefe ${fm(tiefeM(o.v))} m<br>${dev>=0?"+":"−"}${fm(Math.abs(dev),0)} cm ${dev>=0?"über":"unter"} Soll`;
+      window.seeSetzen?.(o.v, `Zeitraffer: Stand am ${d}`);
+    }
+    tlChart.draw();
+  }
+  function stop(){ if(tlRaf){ cancelAnimationFrame(tlRaf); tlRaf=0; } btn.innerHTML="&#9654; Abspielen"; }
+  function play(){
+    if(tlRaf){ stop(); return; }
+    if(tlI>=tlDays.length-1) tlI=0;
+    const from=tlI, total=tlDays.length, per=(+$("tlDur").value*1000)/Math.max(1,total), t0=performance.now();
+    btn.innerHTML="&#10074;&#10074; Anhalten";
+    let shown=-1;
+    const step = now => {
+      const i = Math.min(total-1, from + Math.floor(Math.max(0,now-t0)/per));
+      if(i!==shown){ shown=i; show(i,true); }
+      if(i>=total-1){ stop(); return; }
+      tlRaf = requestAnimationFrame(step);
+    };
+    tlRaf = requestAnimationFrame(step);
+  }
+  function load(y){
+    stop(); tlDays = years.get(+y); tlI=0; pos.max = tlDays.length-1; pos.value=0;
+    const t0=Date.UTC(+y,0,1), t1=Date.UTC(+y,11,31,23);
+    const level=[]; tlDays.forEach((o,i)=>{ if(i && o.t-tlDays[i-1].t>3*864e5) level.push({x:tlDays[i-1].t+864e5,y:null}); level.push({x:o.t,y:o.v}); });
+    const soll=[]; for(let t=t0+432e5;t<t1;t+=864e5) soll.push({x:t,y:sollCmAt(t)});
+    const ys=tlDays.map(o=>o.v).concat(soll.map(p=>p.y)), lo=Math.floor(Math.min(...ys)-3), hi=Math.ceil(Math.max(...ys)+3);
+    if(tlChart) tlChart.destroy();
+    tlChart = new Chart($("tlChart"),{type:"line",plugins:[cursor],data:{datasets:[
+        {label:"Wasserstand",data:level,borderColor:css("--accent"),borderWidth:2,pointRadius:0,pointHitRadius:0},
+        {label:"Soll",data:soll,borderColor:css("--soll"),borderWidth:1.3,borderDash:[5,4],pointRadius:0,pointHitRadius:0}]},
+      options:{responsive:true,maintainAspectRatio:false,animation:false,parsing:false,events:[],
+        scales:{x:{type:"time",min:t0,max:t1,time:{unit:"month"},grid:{color:css("--line")},ticks:{color:css("--muted"),maxRotation:0,callback:xTick}},
+          y:{min:lo,max:hi,grid:{color:css("--line")},ticks:{color:css("--muted"),maxTicksLimit:4,includeBounds:false,callback:v=>fm(nnM(v),2)}}},
+        plugins:{tooltip:{enabled:false},legend:{display:false}}}});
+  }
+  sel.addEventListener("change",()=>{ load(sel.value); show(0,true); });
+  btn.addEventListener("click",play);
+  $("tlDur").addEventListener("change",()=>{ if(tlRaf){ stop(); play(); } });
+  pos.addEventListener("input",()=>{ stop(); show(+pos.value,true); });
+  window.tlStop = ()=>{ stop(); $("tlBadge").hidden=true; };                    // Wasserstand-Regler / "aktuell" beenden den Zeitraffer
+  $("tlBar").hidden=false; $("tlChartBox").hidden=false;
+  load(sel.value);
+}
+
 const NARROW = innerWidth < 700;
 Chart.defaults.font.size = NARROW ? 11 : 13; Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-load().then(()=>{initYears();initCompare();initRain();initEvap();initRegatten();initBoats();summary();render();initRegCmp();}).catch(e=>{
+load().then(()=>{initYears();initCompare();initRain();initEvap();initRegatten();initBoats();summary();render();initRegCmp();initTimelapse();}).catch(e=>{
   $("sub").innerHTML = `<span class="err">Fehler: ${e.message}</span>`;
 });
+</script>
+<script type="module">
+/* ---- 3D-Tiefenkarte: erst laden, wenn die Kachel in die Nähe kommt ---- */
+import { initSee3d } from './karte/see3d.js';
+const el = id => document.getElementById(id), comma = (x, d = 2) => x.toFixed(d).replace(".", ",");
+let see = null, gewaehlt = null;
+const cm = () => gewaehlt ?? window.seeAktuell ?? 200;
+const nn = () => 35 + cm() / 100;                            // Pegelnullpunkt NN + 35 m
+function zeigen() {
+  el("seePegel").value = cm();
+  el("seePegelTxt").textContent = `${comma(nn())} m ü. NN`;
+  if (!see) return;
+  see.setLevel(nn(), +el("seeFlach").value);
+  el("seeInfo").textContent = gewaehlt == null || gewaehlt === window.seeAktuell ? "Stand beim aktuellen Pegel" : "Angenommener Wasserstand";
+}
+window.seeZeigen = zeigen;
+window.seeSetzen = (v, text) => { gewaehlt = v; zeigen(); el("seeInfo").textContent = text; };
+el("seePegel").oninput = e => { window.tlStop?.(); gewaehlt = +e.target.value; zeigen(); };
+el("seeNow").onclick = () => { window.tlStop?.(); gewaehlt = null; zeigen(); };
+el("seeFlach").onchange = zeigen;
+zeigen();
+new IntersectionObserver((entries, observer) => {
+  if (!entries.some(e => e.isIntersecting)) return;
+  observer.disconnect();
+  initSee3d({ box: el("seeMap"), info: el("seeTip") }).then(map => {
+    see = map;
+    el("seeTop").onclick = () => map.view(true);
+    el("seePersp").onclick = () => map.view(false);
+    const sw = (c, t) => `<span style="font-size:.8rem"><span style="display:inline-block;width:12px;height:12px;background:${c};border:1px solid var(--line);vertical-align:-2px"></span> ${t}</span>`;
+    el("seeLegend").innerHTML = '<span class="boatslabel">Tiefe (m):</span>' + map.bands.map(([d, c]) => sw(c, comma(d, 1))).join(" ")
+      + " " + sw(map.flatColor, "schraffiert: flach") + " " + sw(map.dryColor, "trocken");
+    zeigen();
+  }).catch(e => { el("seeInfo").textContent = "Die 3D-Karte konnte nicht geladen werden."; console.warn(e); });
+}, { rootMargin: "300px" }).observe(el("seeCard"));
 </script>
 </body>
 </html>

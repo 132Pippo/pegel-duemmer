@@ -6,7 +6,7 @@ on:
   workflow_dispatch:             # von Hand startbar: Reiter "Actions" > Workflow wählen > "Run workflow"
   push:
     branches: [main]
-    paths: ["index.html", "manifest.webmanifest", "icons/**", "data/**", ".github/workflows/**"]
+    paths: ["index.html", "manifest.webmanifest", "icons/**", "karte/**", "data/**", ".github/workflows/**"]
 
 permissions:
   contents: write
@@ -52,6 +52,7 @@ jobs:
           cp index.html manifest.webmanifest _site/
           cp -r icons _site/icons
           cp -r data _site/data
+          cp -r karte _site/karte
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

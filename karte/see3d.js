@@ -1,0 +1,273 @@
+// 3D-Karte des Dümmers mit Wassertiefen zum gewählten Wasserstand (Three.js, Dateien in karte/daten).
+// Gelände in daten/terrain.q.bin (int16, Schritt meta.zscale). Vermessenes Wasser steht als z = -(0,5 + Tiefe bei meta.level),
+// unvermessenes als genau -1. Die Tiefe zum gewählten Stand rechnet der Shader, deshalb folgt die Karte dem Regler sofort.
+import * as THREE from './three.module.js';
+import { OrbitControls } from './OrbitControls.js';
+import { initGestures } from './gesten.js';
+
+// Wassertiefe in m -> Farbe
+const DEPTH = [[0, '#eef8e4'], [0.5, '#c6ecdc'], [1, '#8fd6d8'], [1.5, '#55b3d2'], [2, '#3286bd'], [2.5, '#205d9b'], [3.5, '#112f63']];
+const DRY = '#d9c99a', FLAT = '#e8883a', LAKE = '#5f9fc7';
+const LAND = [[0, '#c5d29a'], [10, '#b1c183'], [50, '#a2a877'], [150, '#8f8a68']];
+const FOREST = ['#7f9b55', '#4a7a3f', '#2f5a37'];
+const SHORE = new THREE.Color('#cbbf8a');               // Schilf- und Sandsaum am Ufer
+// Straßen und Bahn (OpenStreetMap), Breiten bewusst übertrieben, damit sie in der Übersicht sichtbar sind
+const ROADS = [[13, '#f6efdc'], [9, '#f1e9d4'], [6, '#ebe3cf'], [3.5, '#cdb98f'], [4.5, '#58565a']];  // Haupt, Land, Ort, Feldweg, Bahn
+const RIVER = '#2f6fb0';
+const comma = (x, d = 2) => x.toFixed(d).replace('.', ',');
+const rnd = (i) => { const s = Math.sin(i * 12.9898) * 43758.5453; return s - Math.floor(s); };
+
+function ramp(out, stops, v) {
+  if (v <= stops[0][0]) return out.set(stops[0][1]);
+  for (let i = 1; i < stops.length; i++) {
+    const [b, cb] = stops[i], [a, ca] = stops[i - 1];
+    if (v <= b) return out.set(ca).lerp(new THREE.Color(cb), (v - a) / (b - a));
+  }
+  return out.set(stops.at(-1)[1]);
+}
+
+// Farbverlauf als Shader-Ausdruck; THREE.Color rechnet die Farben in den linearen Farbraum um
+const glsl = (hex) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
+const depthRamp = () => DEPTH.slice(1).reduce((out, [b, hex], i) => {
+  const a = DEPTH[i][0];
+  return `mix(${out}, ${glsl(hex)}, clamp((d - ${a.toFixed(2)}) / ${(b - a).toFixed(2)}, 0.0, 1.0))`;
+}, glsl(DEPTH[0][1]));
+
+export async function initSee3d({ box, info, base = 'karte/daten/' }) {
+  const get = async (file) => {
+    const r = await fetch(base + file, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`${file}: ${r.status}`);
+    return r;
+  };
+  const meta = await (await get('meta.json')).json();
+  const [zq, cq, shade, buildings] = await Promise.all([
+    get('terrain.q.bin').then((r) => r.arrayBuffer()).then((b) => new Int16Array(b)),
+    get('canopy.q.bin').then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)),
+    get('shade.bin').then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)),
+    get('buildings.json').then((r) => r.json()),
+  ]);
+  const z = Float32Array.from(zq, (v) => v * meta.zscale), canopy = Float32Array.from(cq, (v) => v * meta.cscale);
+  const { width: W, height: H, res, depthOffset: OFF } = meta;
+  const sizeX = (W - 1) * res, sizeY = (H - 1) * res;
+  const measured = (h) => h < 0 && Math.abs(h + 1) > 0.004;
+
+  let dirty = true;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.domElement.style.cssText = 'display:block;width:100%;height:100%';
+  box.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#cddfee');
+  const camera = new THREE.PerspectiveCamera(40, 1, 5, 100000);
+  camera.up.set(0, 0, 1);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.maxPolarAngle = Math.PI * 0.49;
+  controls.zoomToCursor = true;
+  controls.minDistance = 80;
+  controls.maxDistance = 40000;
+  // links bzw. ein Finger verschiebt; Mausrad gedrückt, rechts oder Umschalt+links dreht und kippt; zwei Finger: gesten.js
+  controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.ROTATE };
+  controls.touches = { ONE: THREE.TOUCH.PAN, TWO: null };
+  controls.screenSpacePanning = false;
+  initGestures({ dom: renderer.domElement, camera, controls });
+  renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+  scene.add(new THREE.HemisphereLight('#f4f8ff', '#6b6455', 1.05));
+  const sun = new THREE.DirectionalLight('#fff4e2', 2.5);
+  sun.position.set(-1, 1, 0.75);
+  scene.add(sun);
+  const world = new THREE.Group();
+  world.scale.z = 4;                                     // Überhöhung: sonst sieht man im Flachland kein Relief
+  scene.add(world);
+
+  // ---- Gelände
+  const geo = new THREE.PlaneGeometry(sizeX, sizeY, W - 1, H - 1), pos = geo.attributes.position;
+  const colors = new Float32Array(W * H * 3), color = new THREE.Color(), forest = new THREE.Color();
+  for (let i = 0; i < W * H; i++) {
+    const h = z[i], veg = canopy[i];
+    pos.setZ(i, h < 0 ? h : h + veg);
+    if (h < 0) color.set(LAKE);
+    else {
+      ramp(color, LAND, h);
+      if (veg > 1.5) {
+        const f = Math.min(1, (veg - 1.5) / 18) * 2;
+        if (f < 1) forest.set(FOREST[0]).lerp(new THREE.Color(FOREST[1]), f); else forest.set(FOREST[1]).lerp(new THREE.Color(FOREST[2]), f - 1);
+        color.lerp(forest.multiplyScalar(0.88 + 0.24 * rnd(i)), 0.92);
+      }
+      else if (h < 0.7) color.lerp(SHORE, 0.65 * (1 - h / 0.7));
+      color.multiplyScalar(shade[i] / 255);
+    }
+    color.toArray(colors, i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute('elev', new THREE.BufferAttribute(z, 1));
+  geo.computeVertexNormals();
+
+  const uniforms = { uDepthOff: { value: OFF }, uFlat: { value: 0.8 } };
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = 'attribute float elev; varying float vElev; varying vec2 vXY;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vElev = elev; vXY = position.xy;');
+    shader.fragmentShader = 'uniform float uDepthOff; uniform float uFlat; varying float vElev; varying vec2 vXY;\n' +
+      shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        if (vElev < -0.5 && abs(vElev + 1.0) > 0.004) {
+          float d = -(vElev + uDepthOff);                                  // Tiefe beim gewählten Wasserstand
+          diffuseColor.rgb = ${depthRamp()};
+          if (d <= 0.0) diffuseColor.rgb = ${glsl(DRY)};
+          else if (d < uFlat && fract((vXY.x + vXY.y) / 60.0) < 0.45) diffuseColor.rgb = ${glsl(FLAT)};
+          float f = d / 0.25;                                              // Tiefenlinien alle 25 cm
+          float line = 1.0 - smoothstep(0.0, 1.2, abs(fract(f - 0.5) - 0.5) / max(fwidth(f), 1e-5));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.01, 0.04, 0.10), line * 0.5);
+        }`);
+  };
+  const terrain = new THREE.Mesh(geo, material);
+  world.add(terrain);
+
+  // ---- Bäume: kleine Kegel auf den bewachsenen Zellen
+  const spots = [];
+  const stride = Math.max(1, Math.round(34 / res));
+  for (let r = 0; r < H; r += stride) {
+    for (let c = 0; c < W; c += stride) {
+      const i = r * W + c;
+      if (canopy[i] > 3 && z[i] >= 0) spots.push(i);
+    }
+  }
+  const cone = new THREE.ConeGeometry(1, 1, 6);
+  cone.rotateX(Math.PI / 2);
+  cone.translate(0, 0, 0.5);
+  const trees = new THREE.InstancedMesh(cone, new THREE.MeshLambertMaterial({ flatShading: true }), Math.max(1, spots.length));
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), scale = new THREE.Vector3(), at = new THREE.Vector3();
+  spots.forEach((i, n) => {
+    const veg = canopy[i], k = rnd(i * 7.3), height = Math.min(20, 4 + veg * 0.45), width = Math.max(4, height * (0.4 + 0.2 * k));
+    const x = (i % W - (W - 1) / 2) * res + (rnd(i * 3.1) - 0.5) * stride * res;
+    const y = ((H - 1) / 2 - Math.floor(i / W)) * res + (rnd(i * 5.7) - 0.5) * stride * res;
+    at.set(x, y, z[i] + veg - height * 0.55);
+    trees.setMatrixAt(n, m.compose(at, q, scale.set(width, width, height)));
+    trees.setColorAt(n, color.set(k < 0.35 ? '#2d5233' : k < 0.75 ? '#3f6e3b' : '#5c8346').multiplyScalar(0.85 + 0.3 * rnd(n)));
+  });
+  trees.count = spots.length;
+  world.add(trees);
+
+  // ---- Gebäude als Prismen
+  const verts = [], vcols = [];
+  const ROOF = ['#a8503c', '#8e4a3b', '#6f6c6e', '#7d6c60', '#b36a4a', '#5f5a5c'].map((c) => new THREE.Color(c));
+  const WALL = ['#ece6dc', '#e3dccf', '#f0ebe3'].map((c) => new THREE.Color(c));
+  buildings.forEach(({ p, base: ground, h }, n) => {
+    const ring = p.map(([x, y]) => new THREE.Vector2(x, y));
+    if (THREE.ShapeUtils.isClockWise(ring)) ring.reverse();
+    const top = ground + h, roof = ROOF[Math.floor(rnd(n + 1) * ROOF.length)], wall = WALL[Math.floor(rnd(n * 2.3 + 2) * WALL.length)];
+    for (const face of THREE.ShapeUtils.triangulateShape(ring, [])) {
+      for (const k of face) { verts.push(ring[k].x, ring[k].y, top); vcols.push(roof.r, roof.g, roof.b); }
+    }
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      verts.push(a.x, a.y, ground, b.x, b.y, ground, b.x, b.y, top, a.x, a.y, ground, b.x, b.y, top, a.x, a.y, top);
+      for (let k = 0; k < 6; k++) vcols.push(wall.r, wall.g, wall.b);
+    });
+  });
+  const bGeo = new THREE.BufferGeometry();
+  bGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  bGeo.setAttribute('color', new THREE.Float32BufferAttribute(vcols, 3));
+  bGeo.computeVertexNormals();
+  world.add(new THREE.Mesh(bGeo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true })));
+
+  // ---- Straßen, Bahn und Flüsse: flache Bänder knapp über dem Gelände (Daten aus der Revieranalyse)
+  const ribbon = (lines, half, hex, lift, order) => {
+    const posi = [], index = [], limX = sizeX / 2, limY = sizeY / 2;
+    for (const line of lines) {
+      let prev = false;
+      line.forEach(([x, y, h], i) => {
+        if (Math.abs(x) >= limX || Math.abs(y) >= limY) { prev = false; return; }
+        const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
+        for (const side of [-1, 1]) posi.push(x + nx * side * half, y + ny * side * half, Math.max(0, h) + lift);
+        if (prev) { const n = posi.length / 3; index.push(n - 4, n - 3, n - 2, n - 3, n - 1, n - 2); }
+        prev = true;
+      });
+    }
+    if (!posi.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(posi, 3));
+    g.setIndex(index);
+    world.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({
+      color: hex, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -order, polygonOffsetUnits: -order,
+    })));
+  };
+  // fehlen die Dateien, bleibt die Karte ohne Linien nutzbar
+  const optional = (file) => get(file).then((r) => r.json()).catch(() => []);
+  optional('rivers.json').then((rivers) => { ribbon(rivers.map((r) => r.p), 11, RIVER, 0.8, 4); dirty = true; });
+  optional('roads.json').then((roads) => {
+    ROADS.forEach(([half, hex], kind) => ribbon(roads.filter((r) => r.k === kind).map((r) => r.p), half, hex, 0.6, 3 + (4 - kind) * 0.2));
+    dirty = true;
+  });
+
+  // ---- Ansicht, Antippen, Zeichnen nur bei Änderungen
+  const redraw = () => { dirty = true; };
+  controls.addEventListener('change', redraw);
+  function view(top) {
+    const fit = Math.max(sizeY, sizeX / camera.aspect) / (2 * Math.tan(camera.fov * Math.PI / 360));
+    controls.target.set(0, 0, 0);
+    if (top) camera.position.set(0, -fit * 0.001, fit * 1.02);
+    else camera.position.set(0, -fit * 0.6, fit * 0.55);
+    controls.update();
+    redraw();
+  }
+  function resize() {
+    const w = box.clientWidth, h = box.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    redraw();
+  }
+  new ResizeObserver(resize).observe(box);
+  resize();
+  view(false);
+
+  const marker = new THREE.Mesh(new THREE.SphereGeometry(30), new THREE.MeshBasicMaterial({ color: '#c0392b' }));
+  marker.visible = false;
+  scene.add(marker);
+  let point = null;                                      // angetippte Zelle
+  const describe = () => {
+    if (point === null) return;
+    const h = z[point], d = -(h + uniforms.uDepthOff.value);
+    info.innerHTML = h >= 0 ? 'Dort ist Land.' : !measured(h) ? 'Dort ist die Tiefe nicht vermessen.'
+      : d <= 0 ? 'Dort läge der Grund <b>trocken</b>.' : `Wassertiefe an der Stelle: <b>${comma(d)} m</b>`;
+  };
+  const ray = new THREE.Raycaster();
+  let down = null;
+  renderer.domElement.addEventListener('pointerdown', (e) => { down = e.isPrimary ? [e.clientX, e.clientY] : null; });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (!down || e.button !== 0 || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+    const r = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
+    scene.updateMatrixWorld();
+    const hit = ray.intersectObject(terrain)[0];
+    if (!hit) return;
+    const col = Math.round((hit.point.x + sizeX / 2) / res), row = Math.round((sizeY / 2 - hit.point.y) / res);
+    point = Math.min(H - 1, Math.max(0, row)) * W + Math.min(W - 1, Math.max(0, col));
+    marker.position.copy(hit.point);
+    marker.visible = true;
+    describe();
+    redraw();
+  });
+
+  renderer.setAnimationLoop(() => {
+    controls.update();
+    if (!dirty) return;
+    dirty = false;
+    renderer.render(scene, camera);
+  });
+
+  return {
+    bands: DEPTH, dryColor: DRY, flatColor: FLAT,
+    // level: Wasserstand in m ü. NN; flat: bis zu dieser Tiefe wird schraffiert (0 = nichts)
+    setLevel(level, flat) {
+      uniforms.uDepthOff.value = OFF - (level - meta.level);
+      uniforms.uFlat.value = flat;
+      describe();
+      redraw();
+    },
+    view,
+  };
+}
