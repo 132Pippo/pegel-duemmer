@@ -5017,6 +5017,20 @@
      "ergebnisse": true
     }
    ]
+  },
+  {
+   "start": "2027-05-01",
+   "end": "2027-05-02",
+   "name": "Kupferne Rohrdommel, Glasenuhr der OK-Jollen",
+   "revier": "Dümmersee",
+   "veranstalter": "N.062 SVH",
+   "klassen": [
+    {
+     "klasse": "Klassen siehe manage2sail"
+    }
+   ],
+   "quelle": "manage2sail",
+   "url": "https://manage2sail.com/de-DE/event/2c0a3c65-8ce6-494c-8ace-b6a0bf32eee8"
   }
  ],
  "quelle_kommend": "manage2sail.com (Vereinsseiten SVH und SCC), abgerufen am 12.12.2026"
