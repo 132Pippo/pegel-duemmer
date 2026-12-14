@@ -285,12 +285,33 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
   marker.visible = false;
   scene.add(marker);
   let point = null;                                      // angetippte Zelle
+  // Sprechblase direkt an der angetippten Stelle, damit man zum Ablesen nicht scrollen muss; Antippen schließt sie
+  if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+  const tip = document.createElement('button');
+  tip.type = 'button';
+  tip.title = 'Schließen';
+  tip.style.cssText = 'position:absolute;z-index:5;display:none;margin:0;padding:6px 10px;border:0;border-radius:10px;'
+    + 'background:#fff;color:#1b2733;box-shadow:0 2px 10px rgba(0,0,0,.35);font:600 15px/1.3 system-ui,sans-serif;'
+    + 'white-space:nowrap;text-align:center;cursor:pointer';
+  box.appendChild(tip);
+  tip.addEventListener('click', () => { point = null; marker.visible = false; tip.style.display = 'none'; redraw(); });
+  const placeTip = () => {
+    if (point === null) return;
+    const p = marker.position.clone().project(camera), w = box.clientWidth, h = box.clientHeight;
+    const x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h;
+    tip.style.display = p.z < 1 && x >= 0 && x <= w && y >= 0 && y <= h ? 'block' : 'none';   // Stelle aus dem Bild geschoben
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    tip.style.left = `${Math.min(w - tw - 6, Math.max(6, x - tw / 2))}px`;
+    tip.style.top = `${y - th - 14 >= 6 ? y - th - 14 : y + 14}px`;       // über dem Punkt, am oberen Rand darunter
+  };
   const describe = () => {
     if (point === null) return;
     const h = z[point], d = -(h + uniforms.uDepthOff.value);
     info.innerHTML = sperr && sperr[point] ? 'Naturschutzgebiet: <b>Befahren verboten</b>.'
       : h >= 0 ? 'Dort ist Land.' : !measured(h) ? 'Dort ist die Tiefe nicht vermessen.'
       : d <= 0 ? 'Dort läge der Grund <b>trocken</b>.' : `Wassertiefe an der Stelle: <b>${comma(d)} m</b>`;
+    tip.textContent = sperr && sperr[point] ? 'Schutzgebiet: gesperrt'
+      : h >= 0 ? 'Land' : !measured(h) ? 'Nicht vermessen' : d <= 0 ? 'Trocken' : `Tiefe ${comma(d)} m`;
   };
   const ray = new THREE.Raycaster();
   let down = null;
@@ -307,6 +328,7 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
     marker.position.copy(hit.point);
     marker.visible = true;
     describe();
+    placeTip();
     redraw();
   });
 
@@ -316,6 +338,7 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
     dirty = false;
     sizeBuoys();
     renderer.render(scene, camera);
+    placeTip();
   });
 
   return {
