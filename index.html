@@ -318,6 +318,16 @@ let all = [];            // [{t:ms, v:cm}]
 const BOAT_URL = "data/bootsklassen.json";
 const BOAT_COLORS = ["#7a8794"];                  // alle Tiefgangslinien einheitlich grau; der Name steht direkt an der Linie
 let boats = [], boatSel = new Set();
+// Klassen mit gleichem Tiefgang zu einem Eintrag zusammenfassen, flachster zuerst
+function nachTiefgang(liste){
+  const gruppen = new Map();
+  for(const b of [...liste].sort((x,y)=>(x.tiefgang_m??99)-(y.tiefgang_m??99))){
+    const key = b.tiefgang_m ?? b.name, g = gruppen.get(key);
+    if(g){ g.namen.push(b.name); g.name = g.namen.join(", "); g.geprueft = g.geprueft && b.geprueft; }
+    else gruppen.set(key, {...b, namen:[b.name]});
+  }
+  return [...gruppen.values()];
+}
 // Niederschlag (DWD Diepholz, Tageswerte in mm) aus data/niederschlag.csv
 const RAIN_URL = "data/niederschlag.csv";
 let rain = [], rainOn = true, rainChart = null;    // rain: [{t:ms (12:00 UTC), v:mm}]
@@ -358,7 +368,7 @@ async function load(){
   // Tiefgänge der Bootsklassen – optional
   try{
     const r = await fetch(BOAT_URL,{cache:"no-store"});
-    if(r.ok) boats = (await r.json()).map((b,i)=>({...b,color:BOAT_COLORS[i%BOAT_COLORS.length]}));
+    if(r.ok) boats = nachTiefgang(await r.json()).map((b,i)=>({...b,color:BOAT_COLORS[i%BOAT_COLORS.length]}));
   }catch(e){ boats = []; }
   // Niederschlag – optional
   try{
@@ -1236,7 +1246,8 @@ function initBoats(){
   const box=$("boats");
   if(!boats.length){ $("boatDd").style.display="none"; return; }
   initBoatMenu();
-  try{ (JSON.parse(localStorage.getItem("boatSel")||"[]")).forEach(n=>boatSel.add(n)); }catch(e){}
+  try{ (JSON.parse(localStorage.getItem("boatSel")||"[]")).forEach(n=>{
+    const b=boats.find(b=>b.name===n || b.namen.includes(n)); if(b) boatSel.add(b.name); }); }catch(e){}
   for(const b of boats){
     const btn=document.createElement("button");
     btn.style.setProperty("--c",b.color);
@@ -1514,11 +1525,11 @@ function boote() {
   if (bootGefuellt || typeof boats === "undefined" || !boats.length) return;
   bootGefuellt = true;
   let merk = null; try { merk = localStorage.getItem("seeBoot"); } catch (e) {}
-  for (const b of boats.filter(b => b.tiefgang_m != null).sort((x, y) => x.tiefgang_m - y.tiefgang_m)) {
-    const o = new Option(`${b.name} (${comma(b.tiefgang_m)} m)`, b.tiefgang_m);
+  for (const b of boats.filter(b => b.tiefgang_m != null)) {            // schon nach Tiefgang sortiert
+    const o = new Option(`${comma(b.tiefgang_m)} m · ${b.name}`, b.tiefgang_m);
     o.dataset.name = b.name;
     el("seeFlach").add(o);
-    if (b.name === merk) o.selected = true;
+    if (b.name === merk || b.namen.includes(merk)) o.selected = true;
   }
 }
 const bootName = () => el("seeFlach").selectedOptions[0]?.dataset.name ?? null;
