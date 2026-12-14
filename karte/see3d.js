@@ -317,7 +317,8 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
   let down = null;
   renderer.domElement.addEventListener('pointerdown', (e) => { down = e.isPrimary ? [e.clientX, e.clientY] : null; });
   renderer.domElement.addEventListener('pointerup', (e) => {
-    if (!down || e.button !== 0 || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+    const slop = e.pointerType === 'touch' ? 14 : 4;              // ein Finger verrutscht beim Tippen leicht
+    if (!down || e.button !== 0 || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > slop) return;
     const r = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
     scene.updateMatrixWorld();

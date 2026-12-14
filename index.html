@@ -1504,7 +1504,7 @@ load().then(()=>{initYears();initCompare();initRain();initEvap();initRegatten();
 </script>
 <script type="module">
 /* ---- 3D-Tiefenkarte: erst laden, wenn die Kachel in die Nähe kommt ---- */
-import { initSee3d } from './karte/see3d.js';
+import { initSee3d } from './karte/see3d.js?v=2';
 const el = id => document.getElementById(id), comma = (x, d = 2) => x.toFixed(d).replace(".", ",");
 let see = null, gewaehlt = null;
 const cm = () => gewaehlt ?? window.seeAktuell ?? 200;
