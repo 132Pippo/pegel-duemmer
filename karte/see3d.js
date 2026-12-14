@@ -14,6 +14,7 @@ const SHORE = new THREE.Color('#cbbf8a');               // Schilf- und Sandsaum 
 // Straßen und Bahn (OpenStreetMap), Breiten bewusst übertrieben, damit sie in der Übersicht sichtbar sind
 const ROADS = [[13, '#f6efdc'], [9, '#f1e9d4'], [6, '#ebe3cf'], [3.5, '#cdb98f'], [4.5, '#58565a']];  // Haupt, Land, Ort, Feldweg, Bahn
 const RIVER = '#2f6fb0';
+const CLOSED = '#6f8f4a', BUOY = '#f57c00';          // Schutzgebiet (Tönung), Regattatonnen
 const comma = (x, d = 2) => x.toFixed(d).replace('.', ',');
 const rnd = (i) => { const s = Math.sin(i * 12.9898) * 43758.5453; return s - Math.floor(s); };
 
@@ -40,11 +41,14 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
     return r;
   };
   const meta = await (await get('meta.json')).json();
-  const [zq, cq, shade, buildings] = await Promise.all([
+  const [zq, cq, shade, buildings, revier, sperr] = await Promise.all([
     get('terrain.q.bin').then((r) => r.arrayBuffer()).then((b) => new Int16Array(b)),
     get('canopy.q.bin').then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)),
     get('shade.bin').then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)),
     get('buildings.json').then((r) => r.json()),
+    // Tonnenkreis und Schutzgebiet; fehlen die Dateien, bleibt die Karte ohne sie nutzbar
+    get('revier.json').then((r) => r.json()).catch(() => null),
+    get('sperr.bin').then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)).catch(() => null),
   ]);
   const z = Float32Array.from(zq, (v) => v * meta.zscale), canopy = Float32Array.from(cq, (v) => v * meta.cscale);
   const { width: W, height: H, res, depthOffset: OFF } = meta;
@@ -100,15 +104,16 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('elev', new THREE.BufferAttribute(z, 1));
+  geo.setAttribute('closed', new THREE.BufferAttribute(Float32Array.from({ length: W * H }, (_, i) => (sperr ? sperr[i] : 0)), 1));
   geo.computeVertexNormals();
 
   const uniforms = { uDepthOff: { value: OFF }, uFlat: { value: 0.8 } };
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = 'attribute float elev; varying float vElev; varying vec2 vXY;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vElev = elev; vXY = position.xy;');
-    shader.fragmentShader = 'uniform float uDepthOff; uniform float uFlat; varying float vElev; varying vec2 vXY;\n' +
+    shader.vertexShader = 'attribute float elev; attribute float closed; varying float vElev; varying float vClosed; varying vec2 vXY;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vElev = elev; vClosed = closed; vXY = position.xy;');
+    shader.fragmentShader = 'uniform float uDepthOff; uniform float uFlat; varying float vElev; varying float vClosed; varying vec2 vXY;\n' +
       shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         if (vElev < -0.5 && abs(vElev + 1.0) > 0.004) {
           float d = -(vElev + uDepthOff);                                  // Tiefe beim gewählten Wasserstand
@@ -119,7 +124,8 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
           float line = 1.0 - smoothstep(0.0, 1.2, abs(fract(f - 0.5) - 0.5) / max(fwidth(f), 1e-5));
           line *= step(1e-4, fwidth(f));                                 // ebene Fläche genau auf einem Linienwert: nicht ganz einfärben
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.01, 0.04, 0.10), line * 0.5);
-        }`);
+        }
+        if (vClosed > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${glsl(CLOSED)}, 0.8);`);
   };
   const terrain = new THREE.Mesh(geo, material);
   world.add(terrain);
@@ -202,6 +208,56 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
     dirty = true;
   });
 
+  // ---- Regattatonnen und weiße Bojen am Schutzgebiet
+  const buoys = [];
+  if (revier) {
+    const white = new THREE.InstancedMesh(new THREE.SphereGeometry(11, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+      revier.linien.reduce((n, l) => n + l.length, 0));
+    const spot = new THREE.Matrix4();
+    revier.linien.flat().forEach(([x, y], i) => white.setMatrixAt(i, spot.makeTranslation(x, y, 6)));
+    scene.add(white);
+    // Tonne wie auf dem Wasser: orange Kugel, kurzer Stab, weißes Fähnchen mit der Nummer. Maße in Kugelradien.
+    const ball = new THREE.SphereGeometry(1, 24, 18, 0, 2 * Math.PI, 0, 0.74 * Math.PI);   // unten abgeschnitten: liegt im Wasser
+    ball.rotateX(Math.PI / 2);
+    ball.translate(0, 0, 0.68);
+    const orange = new THREE.MeshLambertMaterial({ color: BUOY, emissive: BUOY, emissiveIntensity: 0.55 });
+    const water = new THREE.RingGeometry(0.72, 1.15, 32);
+    const foam = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, side: THREE.DoubleSide });
+    const from = new THREE.Vector3(0, 0, 1.6), to = new THREE.Vector3(0.45, 0, 2.55);
+    const staff = new THREE.CylinderGeometry(0.09, 0.09, from.distanceTo(to), 8);
+    staff.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()));
+    staff.translate((from.x + to.x) / 2, 0, (from.z + to.z) / 2);
+    const metal = new THREE.MeshLambertMaterial({ color: '#8d9297' });
+    for (const [nr, [x, y]] of Object.entries(revier.tonnen)) {
+      const pic = document.createElement('canvas');
+      pic.width = pic.height = 128;
+      const c = pic.getContext('2d');
+      c.fillStyle = '#fbf8ec'; c.strokeStyle = '#444'; c.lineWidth = 6;
+      c.fillRect(8, 8, 112, 112); c.strokeRect(8, 8, 112, 112);
+      c.fillStyle = '#111'; c.font = 'bold 92px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(nr, 64, 70);
+      const map = new THREE.CanvasTexture(pic);
+      map.colorSpace = THREE.SRGBColorSpace;
+      const flag = new THREE.Sprite(new THREE.SpriteMaterial({ map }));   // dreht sich immer zum Betrachter
+      flag.position.set(to.x, 0, to.z + 0.8);
+      flag.scale.set(2.2, 2.2, 1);
+      const buoy = new THREE.Group();
+      buoy.add(new THREE.Mesh(ball, orange), new THREE.Mesh(water, foam), new THREE.Mesh(staff, metal), flag);
+      buoy.position.set(x, y, 4);
+      scene.add(buoy);
+      buoys.push(buoy);
+    }
+  }
+  // Größe vor jedem Zeichnen: in der Übersicht klein, aber erkennbar; beim Heranzoomen wachsend bis zu einer Obergrenze
+  const sizeBuoys = () => {
+    const h = box.clientHeight || 1, perPixel = 2 * Math.tan(camera.fov * Math.PI / 360) / h;
+    for (const b of buoys) {
+      const d = camera.position.distanceTo(b.position);
+      const pixels = Math.min(34, Math.max(9, 10 * Math.sqrt(9000 / d)));   // Durchmesser der Kugel auf dem Bildschirm
+      b.scale.setScalar(pixels / 2 * perPixel * d);
+    }
+  };
+
   // ---- Ansicht, Antippen, Zeichnen nur bei Änderungen
   const redraw = () => { dirty = true; };
   controls.addEventListener('change', redraw);
@@ -232,7 +288,8 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
   const describe = () => {
     if (point === null) return;
     const h = z[point], d = -(h + uniforms.uDepthOff.value);
-    info.innerHTML = h >= 0 ? 'Dort ist Land.' : !measured(h) ? 'Dort ist die Tiefe nicht vermessen.'
+    info.innerHTML = sperr && sperr[point] ? 'Naturschutzgebiet: <b>Befahren verboten</b>.'
+      : h >= 0 ? 'Dort ist Land.' : !measured(h) ? 'Dort ist die Tiefe nicht vermessen.'
       : d <= 0 ? 'Dort läge der Grund <b>trocken</b>.' : `Wassertiefe an der Stelle: <b>${comma(d)} m</b>`;
   };
   const ray = new THREE.Raycaster();
@@ -257,6 +314,7 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
     controls.update();
     if (!dirty) return;
     dirty = false;
+    sizeBuoys();
     renderer.render(scene, camera);
   });
 
