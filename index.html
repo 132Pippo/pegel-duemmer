@@ -262,7 +262,7 @@
     <details class="info"><summary>Info und Quellen</summary>
     <div class="note">Verschieben mit einem Finger bzw. links ziehen, zoomen und drehen mit zwei Fingern bzw. Mausrad und rechter Taste. Höhen 4-fach überzeichnet.<br>
       Seeboden: NLWKN, Tiefenvermessung per Echolot 2018/19, aus den veröffentlichten Karten abgelesen und geglättet. Am Ufer ist die Tiefe nur geschätzt. <b>Nicht zur Navigation.</b><br>
-Tonnen und Grenze des Naturschutzgebiets: aus der Bahnkarte der Wettfahrtgemeinschaft Dümmer auf den See übertragen, nur ungefähre Lage. Maßgeblich sind die Tonnen auf dem Wasser.<br>
+Tonnen und Grenze des Naturschutzgebiets: nach der Bahnkarte der Wettfahrtgemeinschaft Dümmer, Tonnenkreis mit 1 Seemeile Durchmesser, nur ungefähre Lage. Maßgeblich sind die Tonnen auf dem Wasser.<br>
       Gelände: © GeoBasis-DE/LGLN (CC BY 4.0), Daten geändert. Gebäude, Straßen, Bahn und Gewässer: © OpenStreetMap-Mitwirkende (ODbL). Darstellung: <a href="karte/LICENSE" target="_blank" rel="noopener">three.js (MIT)</a>.</div>
     </details>
   </div>
@@ -1554,7 +1554,7 @@ new IntersectionObserver((entries, observer) => {
     el("seePersp").onclick = () => map.view(false);
     const sw = (c, t) => `<span style="font-size:.8rem"><span style="display:inline-block;width:12px;height:12px;background:${c};border:1px solid var(--line);vertical-align:-2px"></span> ${t}</span>`;
     el("seeLegend").innerHTML = '<span class="boatslabel">Tiefe (m):</span>' + map.bands.map(([d, c]) => sw(c, comma(d, 1))).join(" ")
-      + " " + sw(map.flatColor, "schraffiert: zu flach für das Boot") + " " + sw(map.dryColor, "trocken") + " " + sw("#6f8f4a", "Naturschutzgebiet (gesperrt)") + " " + sw("#f57c00", "Tonnen 0–8, Kreis ca. 0,8 sm") + ' <span style="font-size:.8rem">· dunkle Linien: Tiefenlinien alle 25 cm</span>';
+      + " " + sw(map.flatColor, "schraffiert: zu flach für das Boot") + " " + sw(map.dryColor, "trocken") + " " + sw("#6f8f4a", "Naturschutzgebiet (gesperrt)") + " " + sw("#f57c00", "Tonnen 0–8, Kreis 1 sm") + ' <span style="font-size:.8rem">· dunkle Linien: Tiefenlinien alle 25 cm</span>';
     zeigen();
   }).catch(e => { el("seeInfo").textContent = "Die 3D-Karte konnte nicht geladen werden."; console.warn(e); });
 }, { rootMargin: "300px" }).observe(el("seeCard"));
