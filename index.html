@@ -1161,7 +1161,7 @@ function setCmp(on){
 // Jahre-Auswahl: Schaltflächen für alle Jahre mit Daten; Auswahl wird im Browser gemerkt
 function initCompare(){
   const box=$("cmpBox"), btn=$("cmpBtn");
-  const y0=1998, y1=new Date(all[all.length-1].t).getUTCFullYear(), info=[];
+  const y0=1958, y1=new Date(all[all.length-1].t).getUTCFullYear(), info=[];
   for(let y=y1;y>=y0;y--){ const n=cmpDaily(y).length; if(n>0) info.push({y,n}); }
   if(!info.length){ btn.style.display="none"; return; }
   try{ JSON.parse(localStorage.getItem("cmpSel")||"[]").forEach(y=>{ if(info.some(i=>i.y===y)) cmpSel.add(y); }); }catch(e){}
