@@ -80,7 +80,7 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
   sun.position.set(-1, 1, 0.75);
   scene.add(sun);
   const world = new THREE.Group();
-  world.scale.z = 4;                                     // Überhöhung: sonst sieht man im Flachland kein Relief
+  world.scale.z = 1;                                     // echte Höhen, keine Überhöhung
   scene.add(world);
 
   // ---- Gelände
@@ -261,14 +261,50 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
   // ---- Ansicht, Antippen, Zeichnen nur bei Änderungen
   const redraw = () => { dirty = true; };
   controls.addEventListener('change', redraw);
-  function view(top) {
-    const fit = Math.max(sizeY, sizeX / camera.aspect) / (2 * Math.tan(camera.fov * Math.PI / 360));
-    controls.target.set(0, 0, 0);
-    if (top) camera.position.set(0, -fit * 0.001, fit * 1.02);
-    else camera.position.set(0, -fit * 0.6, fit * 0.55);
+  // Ausdehnung des Sees (vermessene Zellen): in 2D füllt er das Fenster
+  let c0 = W, c1 = 0, r0 = H, r1 = 0;
+  for (let i = 0; i < z.length; i++) if (measured(z[i])) {
+    const c = i % W, r = Math.floor(i / W);
+    c0 = Math.min(c0, c); c1 = Math.max(c1, c); r0 = Math.min(r0, r); r1 = Math.max(r1, r);
+  }
+  const lake = { x: ((c0 + c1) / 2 - (W - 1) / 2) * res, y: ((H - 1) / 2 - (r0 + r1) / 2) * res, w: (c1 - c0) * res, h: (r1 - r0) * res };
+  // flat: 2D wie eine normale Karte (senkrecht von oben, Norden oben, nur verschieben und zoomen), sonst 3D schräg
+  function view(flat) {
+    const half = 2 * Math.tan(camera.fov * Math.PI / 360);
+    controls.enableRotate = !flat;                        // gilt auch für die Zwei-Finger-Gesten
+    if (flat) {
+      const d = Math.max(lake.h, lake.w / camera.aspect) / half * 1.08;
+      controls.target.set(lake.x, lake.y, 0);
+      camera.position.set(lake.x, lake.y - d * 0.0001, d);
+    } else {
+      const fit = Math.max(sizeY, sizeX / camera.aspect) / half;
+      controls.target.set(0, 0, 0);
+      camera.position.set(0, -fit * 0.6, fit * 0.55);
+    }
     controls.update();
+    for (const [button, on] of [[flatButton, flat], [deepButton, !flat]]) {
+      button.setAttribute('aria-pressed', String(on));
+      button.style.background = on ? '#1f6fa8' : '#fff';
+      button.style.color = on ? '#fff' : '#1b2733';
+    }
     redraw();
   }
+  // Umschalter oben rechts auf der Karte; die gewählte Ansicht nochmals antippen stellt sie wieder her
+  const toggle = document.createElement('div');
+  toggle.setAttribute('role', 'group');
+  toggle.setAttribute('aria-label', 'Ansicht');
+  toggle.style.cssText = 'position:absolute;top:10px;right:10px;z-index:4;display:flex;border-radius:9px;overflow:hidden;'
+    + 'box-shadow:0 2px 8px rgba(0,0,0,.3)';
+  const [flatButton, deepButton] = ['2D', '3D'].map((label) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.style.cssText = 'border:0;margin:0;padding:8px 14px;font:600 15px system-ui,sans-serif;cursor:pointer';
+    button.addEventListener('click', () => view(label === '2D'));
+    toggle.appendChild(button);
+    return button;
+  });
+  box.appendChild(toggle);
   function resize() {
     const w = box.clientWidth, h = box.clientHeight;
     if (!w || !h) return;
@@ -279,7 +315,7 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
   }
   new ResizeObserver(resize).observe(box);
   resize();
-  view(false);
+  view(true);                                           // beim Öffnen immer 2D
 
   const marker = new THREE.Mesh(new THREE.SphereGeometry(30), new THREE.MeshBasicMaterial({ color: '#c0392b' }));
   marker.visible = false;
@@ -351,7 +387,6 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
       describe();
       redraw();
     },
-    view,
     // Anteil der vermessenen Seefläche außerhalb des Schutzgebiets, der beim Wasserstand level mindestens depth Meter tief ist
     share(level, depth) {
       const off = OFF - (level - meta.level);
