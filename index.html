@@ -1457,12 +1457,12 @@ function initTimelapse(){
   }};
   function show(i, onMap){
     tlI = Math.max(0, Math.min(tlDays.length-1, i)); pos.value = tlI;
-    const o=tlDays[tlI], dev=o.v - sollCmAt(o.t), d=fDate.format(o.t);
+    const o=tlDays[tlI], d=fDate.format(o.t);
     if(onMap){
       const badge=$("tlBadge"); badge.hidden=false;
-      badge.innerHTML = `<b>${d}</b>${fm(nnM(o.v))} m ü. NN · Tiefe ${fm(tiefeM(o.v))} m<br>${dev>=0?"+":"−"}${fm(Math.abs(dev),0)} cm ${dev>=0?"über":"unter"} Soll`;
+      badge.innerHTML = `<b>${d} · ${fm(tiefeM(o.v))} m tief</b>`;
       window.seeSetzen?.(o.v, `Zeitraffer: Stand am ${d}`);
-      const anteil = window.seeAnteil?.(); if(anteil) badge.innerHTML += `<br>${anteil}`;
+      
     }
     tlChart.draw();
   }
@@ -1515,7 +1515,7 @@ load().then(()=>{initYears();initCompare();initRain();initEvap();initRegatten();
 </script>
 <script type="module">
 /* ---- 3D-Tiefenkarte: erst laden, wenn die Kachel in die Nähe kommt ---- */
-import { initSee3d } from './karte/see3d.js?v=2';
+import { initSee3d } from './karte/see3d.js?v=3';
 const el = id => document.getElementById(id), comma = (x, d = 2) => x.toFixed(d).replace(".", ",");
 let see = null, gewaehlt = null;
 const cm = () => gewaehlt ?? window.seeAktuell ?? 200;
@@ -1535,7 +1535,7 @@ function boote() {
 const bootName = () => el("seeFlach").selectedOptions[0]?.dataset.name ?? null;
 window.seeAnteil = () => {
   const d = +el("seeFlach").value;
-  return see && d ? `${bootName()}: auf ${Math.round(see.share(nn(), d) * 100)} % der Seefläche tief genug` : "";
+  return see && d ? `${bootName()}: ${Math.round(see.share(nn(), d) * 100)} % der freien Seefläche tief genug` : "";
 };
 function zeigen() {
   boote();
@@ -1543,7 +1543,7 @@ function zeigen() {
   el("seePegelTxt").textContent = `${comma(nn())} m ü. NN`;
   if (!see) return;
   see.setLevel(nn(), +el("seeFlach").value);
-  el("seeShare").textContent = window.seeAnteil() ? `${window.seeAnteil()} (Tiefgang ohne Sicherheitsreserve, geschätzt). Schraffiert = zu flach.` : "";
+  el("seeShare").textContent = window.seeAnteil() ? `${window.seeAnteil()} (ohne Reserve).` : "";
   el("seeInfo").textContent = gewaehlt == null || gewaehlt === window.seeAktuell ? "Stand beim aktuellen Pegel" : "Angenommener Wasserstand";
 }
 window.seeZeigen = zeigen;

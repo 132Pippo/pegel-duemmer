@@ -223,10 +223,10 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
     const orange = new THREE.MeshLambertMaterial({ color: BUOY, emissive: BUOY, emissiveIntensity: 0.55 });
     const water = new THREE.RingGeometry(0.72, 1.15, 32);
     const foam = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, side: THREE.DoubleSide });
-    const from = new THREE.Vector3(0, 0, 1.6), to = new THREE.Vector3(0.45, 0, 2.55);
+    const from = new THREE.Vector3(0, 0, 1.6), to = new THREE.Vector3(0.5, 1.5, 2.4);
     const staff = new THREE.CylinderGeometry(0.09, 0.09, from.distanceTo(to), 8);
     staff.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()));
-    staff.translate((from.x + to.x) / 2, 0, (from.z + to.z) / 2);
+    staff.translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2);
     const metal = new THREE.MeshLambertMaterial({ color: '#8d9297' });
     for (const [nr, [x, y]] of Object.entries(revier.tonnen)) {
       const pic = document.createElement('canvas');
@@ -239,7 +239,7 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
       const map = new THREE.CanvasTexture(pic);
       map.colorSpace = THREE.SRGBColorSpace;
       const flag = new THREE.Sprite(new THREE.SpriteMaterial({ map }));   // dreht sich immer zum Betrachter
-      flag.position.set(to.x, 0, to.z + 0.8);
+      flag.position.set(to.x, to.y, to.z + 0.8);
       flag.scale.set(2.2, 2.2, 1);
       const buoy = new THREE.Group();
       buoy.add(new THREE.Mesh(ball, orange), new THREE.Mesh(water, foam), new THREE.Mesh(staff, metal), flag);
@@ -352,11 +352,11 @@ export async function initSee3d({ box, info, base = 'karte/daten/' }) {
       redraw();
     },
     view,
-    // Anteil der vermessenen Seefläche, der beim Wasserstand level mindestens depth Meter tief ist
+    // Anteil der vermessenen Seefläche außerhalb des Schutzgebiets, der beim Wasserstand level mindestens depth Meter tief ist
     share(level, depth) {
       const off = OFF - (level - meta.level);
       let all = 0, ok = 0;
-      for (let i = 0; i < z.length; i++) if (measured(z[i])) { all++; if (-(z[i] + off) >= depth) ok++; }
+      for (let i = 0; i < z.length; i++) if (measured(z[i]) && !(sperr && sperr[i])) { all++; if (-(z[i] + off) >= depth) ok++; }
       return all ? ok / all : 0;
     },
   };
