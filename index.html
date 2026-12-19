@@ -119,6 +119,8 @@
   .tlbadge{position:absolute;left:10px;top:10px;z-index:2;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;
     padding:6px 12px;line-height:1.35;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:.85rem}
   .tlbadge b{display:block;font-size:1.05rem}
+  .tlauf{display:block;width:100%;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:.95rem;cursor:pointer}
+  .tlauf[hidden],.tlbar[hidden],.tlchart[hidden]{display:none}
   .tlbar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:10px}
   .tlbar select{font:inherit;font-size:.9rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}
   .tlbar input[type=range]{flex:1;min-width:160px}
@@ -257,6 +259,7 @@
       <div id="seeMap" style="height:min(62vh,620px);border-radius:10px;overflow:hidden;touch-action:none"></div>
       <div class="tlbadge" id="tlBadge" hidden></div>
     </div>
+    <button type="button" class="tlauf" id="tlOpen" aria-expanded="false" aria-controls="tlBar" hidden>Verlauf abspielen &#9662;</button>
     <div class="tlbar" id="tlBar" hidden>
       <button type="button" class="ctl" id="tlPlay">&#9654; Abspielen</button>
       <label>Jahr <select id="tlYear"></select></label>
@@ -1455,7 +1458,7 @@ function initTimelapse(){
   years.forEach(a=>a.sort((x,y)=>x.t-y.t));
   const sel=$("tlYear"), pos=$("tlPos"), btn=$("tlPlay");
   sel.innerHTML = list.map(y=>`<option value="${y}">${y}${years.get(y).length<360?` (${years.get(y).length} Tage)`:""}</option>`).join("");
-  sel.value = list.find(y=>years.get(y).length>=360) ?? list[0];
+  sel.value = list[0];                                                        // das neueste Jahr
   const cursor = {id:"tlCursor",afterDatasetsDraw(ch){
     const o=tlDays[tlI], a=ch.chartArea; if(!o||!a) return;
     const x=ch.scales.x.getPixelForValue(o.t), y=ch.scales.y.getPixelForValue(o.v), c=ch.ctx;
@@ -1510,8 +1513,17 @@ function initTimelapse(){
   window.tlHalt = stop;                                                          // beim Verlassen des Reiters
   window.tlNeu = ()=>{ if(!$("tlBadge").hidden) show(tlI,true); };               // Bootswahl geändert
   window.tlStop = ()=>{ stop(); $("tlBadge").hidden=true; };                    // Wasserstand-Regler / "aktuell" beenden den Zeitraffer
-  $("tlBar").hidden=false; $("tlChartBox").hidden=false;
+  const auf=$("tlOpen"); auf.hidden=false;
+  auf.onclick = () => {
+    const zu = !$("tlBar").hidden;
+    $("tlBar").hidden=$("tlChartBox").hidden=zu;
+    auf.setAttribute("aria-expanded", String(!zu));
+    auf.innerHTML = zu ? "Verlauf abspielen &#9662;" : "Verlauf schließen &#9652;";
+    if(zu) $("seeNow").click();                                                  // zurück zum aktuellen Pegel
+    else tlChart.draw();
+  };
   load(sel.value);
+  show(tlDays.length-1, false);                                                // Zeiger auf den neuesten Tag
 }
 
 const NARROW = innerWidth < 700;
