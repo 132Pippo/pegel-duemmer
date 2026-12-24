@@ -5031,6 +5031,34 @@
    ],
    "quelle": "manage2sail",
    "url": "https://manage2sail.com/de-DE/event/2c0a3c65-8ce6-494c-8ace-b6a0bf32eee8"
+  },
+  {
+   "start": "2027-05-15",
+   "end": "2027-05-17",
+   "name": "G:P:O - Goldener Pfingstochse, Rolf-Rossbacher-Cup (German Open FJ)",
+   "revier": "Dümmersee",
+   "veranstalter": "N.062 SVH",
+   "klassen": [
+    {
+     "klasse": "Klassen siehe manage2sail"
+    }
+   ],
+   "quelle": "manage2sail",
+   "url": "https://manage2sail.com/de-DE/event/45d75503-1aa1-4425-89c4-8035ae42d105"
+  },
+  {
+   "start": "2027-05-16",
+   "end": "2027-05-17",
+   "name": "G:P:O - Goldener Pfingstochse Aprés",
+   "revier": "Dümmersee",
+   "veranstalter": "N.062 SVH",
+   "klassen": [
+    {
+     "klasse": "Klassen siehe manage2sail"
+    }
+   ],
+   "quelle": "manage2sail",
+   "url": "https://manage2sail.com/de-DE/event/499852c1-1c98-4566-9062-cfe732f45f65"
   }
  ],
  "quelle_kommend": "manage2sail.com (Vereinsseiten SVH und SCC), abgerufen am 24.12.2026"
