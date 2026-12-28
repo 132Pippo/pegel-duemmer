@@ -43,6 +43,8 @@ EXTRA_CSS = """
   #boatDd{display:none!important}
   .rechtl{margin:18px 2px 4px;padding-top:10px;border-top:1px solid var(--line,#d0d7de);font-size:11.5px;line-height:1.5;color:var(--muted)}
   .rechtl b{color:inherit}
+  .rechtl a{color:inherit}
+  #veraltet{margin-top:6px;padding:8px 10px;border-radius:8px;background:#fff3cd;color:#664d03;font-weight:600;font-size:13px}
   /* Feste Kartenhöhe: im Rahmen darf nichts von der Fensterhöhe abhängen, sonst wächst der Rahmen endlos */
   html,body{overflow:hidden}
   #seeMap{height:560px!important;min-height:0!important}
@@ -53,9 +55,9 @@ EXTRA_CSS = """
 FUSS = """  <div class="rechtl">
     <b>Quellen:</b> Wasserstand: NLWKN, <a href="https://www.pegelonline.nlwkn.niedersachsen.de" target="_blank" rel="noopener">www.pegelonline.nlwkn.niedersachsen.de</a>
     (aktuelle Rohwerte) und Landesdatenbank <a href="https://www.wasserdaten.niedersachsen.de" target="_blank" rel="noopener">www.wasserdaten.niedersachsen.de</a> (Tageswerte).
-    Niederschlag: Deutscher Wetterdienst, Station Diepholz. Verdunstung und Wettervorhersage: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).
-    Seetiefen: NLWKN, Echolot-Vermessung 2018/19. Gel&auml;nde: &copy; GeoBasis-DE/LGLN (CC BY 4.0), Daten ge&auml;ndert.
-    Geb&auml;ude, Stra&szlig;en und Gew&auml;sser: &copy; OpenStreetMap-Mitwirkende (ODbL). Darstellung mit Chart.js und three.js (MIT).<br>
+    Niederschlag: Deutscher Wetterdienst, Station Diepholz. Verdunstung und Wettervorhersage: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>), Daten weiterverarbeitet.
+    Seetiefen: NLWKN, Echolot-Vermessung 2018/19. Gel&auml;nde: &copy; GeoBasis-DE/LGLN (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>), Daten ge&auml;ndert.
+    Geb&auml;ude, Stra&szlig;en und Gew&auml;sser: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL). Darstellung mit Chart.js und three.js (MIT).<br>
     <b>Hinweis:</b> Die Wasserst&auml;nde sind ungepr&uuml;fte Rohdaten und k&ouml;nnen Fehler und L&uuml;cken enthalten; Ausf&auml;lle der Datenbereitstellung sind m&ouml;glich.
     Die Tiefenkarte, die Tiefenangaben und die Aussagen &bdquo;tief genug&ldquo; sind Sch&auml;tzungen, Tonnen und Naturschutzgebiet sind nur ungef&auml;hr eingezeichnet.
     Alle Angaben erfolgen ohne Gew&auml;hr f&uuml;r Richtigkeit, Vollst&auml;ndigkeit und Aktualit&auml;t. Sie ersetzen weder das Lot noch Seekarte, Tonnen und Beschilderung vor Ort und sind
@@ -63,6 +65,13 @@ FUSS = """  <div class="rechtl">
     Betreiber: Seglervereinigung H&uuml;de e.V.
   </div>
 """
+
+VERALTET_STUNDEN = 3
+VERALTET_JS = """
+  let warn = $("veraltet");
+  if(!warn){ warn = document.createElement("div"); warn.id = "veraltet"; warn.setAttribute("role","status"); $("sub").after(warn); }
+  warn.hidden = Date.now() - lastP.t < %d*3600e3;
+  warn.textContent = `Achtung: Die Anzeige ist nicht aktuell. Letzter Messwert: ${fmtDT.format(lastP.t)}.`;""" % VERALTET_STUNDEN
 
 
 def ersetzen(text: str, alt: str, neu: str) -> str:
@@ -86,6 +95,9 @@ def seite_bauen() -> str:
     s = ersetzen(s, 'const r = await fetch(REG_URL,{cache:"no-store"});', "const r = {ok:false};")
     # Tiefgangslinien im Diagramm entfallen (die Bootsauswahl bei der Karte bleibt): gemerkte Auswahl ignorieren
     s = ersetzen(s, 'JSON.parse(localStorage.getItem("boatSel")||"[]")', "[]")
+    # Sichtbarer Hinweis, wenn der letzte Messwert alt ist (z. B. Pi oder Upload ausgefallen)
+    s = ersetzen(s, 'Messintervall 15 min · Stand ${fmtDT.format(lastP.t)}`;',
+                 'Messintervall 15 min · Stand ${fmtDT.format(lastP.t)}`;' + VERALTET_JS)
     s = ersetzen(s, '  </div>\n</div>\n\n<script src="lib/chart.umd.min.js">', '  </div>\n' + FUSS + '</div>\n\n<script src="lib/chart.umd.min.js">')
     # Quellen und Lizenzen stehen gesammelt im Block unter der Seite: in der Karten-Info nicht doppelt
     s = ersetzen(s, 'Tiefenvermessung per Echolot 2018/19, aus den veröffentlichten Karten abgelesen und geglättet. Am Ufer ist die Tiefe nur geschätzt. <b>Nicht zur Navigation.</b><br>',

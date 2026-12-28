@@ -88,12 +88,14 @@ Dateien per SFTP zu Strato. Die Pegelapp (`pi/aktualisieren.sh`, GitHub) bleibt 
 Einrichtung (einmalig, auf dem Pi):
 1. Kopie anlegen, ohne `.git`:
    `cp -r ~/projekte/pegel/pegel-duemmer ~/pegel-verein && rm -rf ~/pegel-verein/.git`
-2. Die Kopie enthält `secret.json` und `pi/website.conf`. Danach im **Original** `pi/website.conf` entfernen
-   (`mv` nach `pi/website.conf.alt`), damit nur die Kopie zur Website hochlädt.
+2. Die Kopie enthält `secret.json` und, falls schon angelegt, `pi/website.conf`. Fehlt sie:
+   `cp pi/website.conf.beispiel pi/website.conf` und selbst ausfüllen (Servername, Benutzer, Passwort, `pfad = .`).
+   Im **Original** darf keine `pi/website.conf` liegen (`mv` nach `pi/website.conf.alt`).
 3. `chmod 600 ~/pegel-verein/secret.json ~/pegel-verein/pi/website.conf`
-4. Probelauf: `bash ~/pegel-verein/pi/verein-aktualisieren.sh`, dann `tail ~/pegel-verein/pi/verein.log`
-5. Cron: zweite Zeile ergänzen, `*/30 * * * * /bin/bash /home/menkephilipp/pegel-verein/pi/verein-aktualisieren.sh`
+4. SFTP-Programm und Server-Schlüssel (einmalig, vor dem Probelauf): `sudo apt install lftp`, dann
+   `ssh-keyscan -t ed25519,rsa SERVERNAME >> ~/.ssh/known_hosts`
+5. Probelauf: `bash ~/pegel-verein/pi/verein-aktualisieren.sh`, dann `tail ~/pegel-verein/pi/verein.log`
+6. Cron: zweite Zeile ergänzen, `*/30 * * * * /bin/bash /home/BENUTZER/pegel-verein/pi/verein-aktualisieren.sh`
 
 Änderungen am Projekt gelangen nicht von selbst in die Kopie. Neue Dateien werden von Hand hineinkopiert.
-Server-Schlüssel von Strato einmal merken: `ssh-keyscan -t ed25519,rsa SERVERNAME >> ~/.ssh/known_hosts`
 `pi/website.conf` steht in `.gitignore` und darf nie hochgeladen werden.

@@ -96,9 +96,11 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"Hinweis: Verdunstung nicht aktualisiert ({e})", file=sys.stderr)
     # Kommende Regatten (SVH, SCC) von manage2sail.com – ebenfalls unabhängig
-    try:
-        import manage2sail
-        print(manage2sail.update())
-    except Exception as e:
-        print(f"Hinweis: kommende Regatten nicht aktualisiert ({e})", file=sys.stderr)
+    # Mit PEGEL_OHNE_REGATTEN=1 entfällt der Abruf (Vereins-Website zeigt keine Regatten)
+    if not os.environ.get("PEGEL_OHNE_REGATTEN"):
+        try:
+            import manage2sail
+            print(manage2sail.update())
+        except Exception as e:
+            print(f"Hinweis: kommende Regatten nicht aktualisiert ({e})", file=sys.stderr)
     sys.exit(rc)

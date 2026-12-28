@@ -5,10 +5,11 @@ Es werden nur Dateien übertragen, deren Inhalt sich seit dem letzten erfolgreic
 geändert hat (Vergleich über Prüfsummen, Stand in website/hochgeladen.json).
 
 Zugangsdaten stehen in pi/website.conf (nur auf dem Pi, wird nie zu GitHub hochgeladen):
-    host = ssh.strato.de
+    host = SERVERNAME
     user = BENUTZERNAME
     password = PASSWORT
-    pfad = pegel            # Zielordner auf dem Webspace
+    pfad = .                # Zielordner; "." wenn der Zugang nur den Ordner "pegel" sieht
+Der Servername steht bei Strato unter "SFTP & SSH". Kommentare stehen immer in einer eigenen Zeile.
 Das Passwort wird lftp über die Standardeingabe übergeben, nie als Programmargument.
 
 Aufruf:  python3 website/hochladen.py [--trocken]      (--trocken: nur anzeigen, nichts senden)
