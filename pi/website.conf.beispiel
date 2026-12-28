@@ -5,7 +5,8 @@
 #   nano pi/website.conf
 # Die Datei pi/website.conf wird NIE zu GitHub hochgeladen (steht in .gitignore).
 
-host = SERVERNAME   # bei Strato unter SFTP & SSH, z. B. 12345678.ssh.w1.strato.hosting
+# Servername: bei Strato unter SFTP & SSH, z. B. 12345678.ssh.w1.strato.hosting
+host = SERVERNAME
 user = BENUTZERNAME
 password = PASSWORT
 # Zielordner auf dem Webspace (dort liegt embed.html). Bei einem Zugang, der nur den
