@@ -7,3 +7,6 @@ _site/
 docs/
 pi/aktualisieren.log
 pi/*.tmp
+website/dist/
+pi/website.conf
+website/hochgeladen.json

@@ -77,3 +77,20 @@ Lücken im Archiv. Läuft er wieder, holt `fetch.py` die letzten 30 Tage automat
 - Keinen Schlüssel und keine `secret.json` in Chat, Log, Commits oder Ausgaben zeigen.
 - Nur `data/` hochladen, nie `secret.json` oder andere Dateien ändern, außer der Nutzer will es.
 - Bei Fehlern erst `pi/aktualisieren.log` lesen und dem Nutzer berichten.
+
+## Website (Strato) automatisch aktualisieren
+
+Der Lauf baut zusätzlich die Einbettungsfassung (`website/bauen.py`) und lädt geänderte Dateien per SFTP
+in den Ordner `pegel` des Webspace (`website/hochladen.py`). Das ist nur aktiv, wenn `pi/website.conf` existiert.
+
+1. SFTP-Programm installieren: `sudo apt install lftp`
+2. Zugangsdaten eintragen (selbst, nie im Chat zeigen):
+   ```
+   cp pi/website.conf.beispiel pi/website.conf
+   chmod 600 pi/website.conf
+   nano pi/website.conf
+   ```
+   Beim Strato-Zugang, der nur den Ordner `pegel` sieht: `pfad = .`
+3. Probelauf: `python3 website/bauen.py && python3 website/hochladen.py --trocken`, dann `bash pi/aktualisieren.sh` und `tail pi/aktualisieren.log`.
+
+`pi/website.conf` steht in `.gitignore` und darf nie hochgeladen werden. Ein Fehler beim Hochladen zur Website stört die GitHub-Aktualisierung nicht.

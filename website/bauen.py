@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Stellt den Ordner für die eigene Website zusammen: website/dist/
+
+Die bestehende Pegelseite (index.html, GitHub Pages) bleibt unverändert. Dieses Skript macht
+daraus eine Kopie für die Einbettung (embed.html):
+  - ohne Kopfzeile und ohne Reiter, es zeigen sich Pegel (Stand, Diagramm) und Tiefenkarte,
+  - ohne Fremdserver: Chart.js liegt in website/lib, die Wettervorhersage liegt als Datei
+    data/prognose.json (wird hier von Open-Meteo geholt, nicht vom Browser der Besucher).
+
+Aufruf:  python3 website/bauen.py
+Danach den Inhalt von website/dist/ auf den Webspace kopieren (der Pi macht das per SFTP).
+"""
+import json
+import re
+import shutil
+import sys
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "website"
+DIST = WEB / "dist"
+FORECAST = ("https://api.open-meteo.com/v1/forecast?latitude=52.53&longitude=8.35"
+            "&daily=precipitation_sum,et0_fao_evapotranspiration&timezone=UTC&past_days=3&forecast_days=8")
+
+SPEICHER_AUS = ('<script>(function(){var s={getItem:function(){return null},setItem:function(){},'
+                'removeItem:function(){},clear:function(){},key:function(){return null},length:0};'
+                'try{Object.defineProperty(window,"localStorage",{get:function(){return s},configurable:true})}catch(e){}'
+                'try{Object.defineProperty(window,"sessionStorage",{get:function(){return s},configurable:true})}catch(e){}'
+                '})();</script>\n')
+
+EXTRA_CSS = """
+  /* ---- Einbettung: nur Pegel und Karte, ohne Kopf und Reiter ---- */
+  body{background:transparent;padding-bottom:0!important}
+  .wrap{padding:8px;max-width:none}
+  .tabs{display:none!important}
+  .tabp[data-tab=karte][hidden]{display:block}
+  .tabp[data-tab=regatten]{display:none!important}
+  .kopf{background:none;color:var(--muted);padding:0 2px;margin-bottom:8px;border-radius:0}
+  .kopf h1{display:none}
+  .kopf .sub{color:var(--muted)}
+  .tabp[data-tab=karte]{margin-top:14px}
+  #boatDd{display:none!important}
+  /* Feste Kartenhöhe: im Rahmen darf nichts von der Fensterhöhe abhängen, sonst wächst der Rahmen endlos */
+  html,body{overflow:hidden}
+  #seeMap{height:560px!important;min-height:0!important}
+  @media (max-width:700px){#seeMap{height:440px!important}}
+"""
+
+
+def ersetzen(text: str, alt: str, neu: str) -> str:
+    if text.count(alt) != 1:
+        sys.exit(f"Fehler: Stelle nicht eindeutig gefunden (index.html geändert?): {alt[:70]}")
+    return text.replace(alt, neu)
+
+
+def seite_bauen() -> str:
+    s = (ROOT / "index.html").read_text(encoding="utf-8").replace("\r\n", "\n")
+    s = ersetzen(s, '<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>',
+                 '<script src="lib/chart.umd.min.js"></script>')
+    s = ersetzen(s, '<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>',
+                 '<script src="lib/chartjs-adapter-date-fns.bundle.min.js"></script>')
+    s = re.sub(r'const url = "https://api\.open-meteo\.com/[^"]+";', 'const url = "data/prognose.json";', s)
+    if "api.open-meteo.com" in s:
+        sys.exit("Fehler: Open-Meteo-Adresse konnte nicht ersetzt werden")
+    # App-Symbole und Manifest werden für die Einbettung nicht gebraucht
+    s = re.sub(r'<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\n', "", s)
+    # Regatten werden auf der Website nicht angezeigt: Datei wird gar nicht erst geladen (Schalter und Balken entfallen)
+    s = ersetzen(s, 'const r = await fetch(REG_URL,{cache:"no-store"});', "const r = {ok:false};")
+    # Tiefgangslinien im Diagramm entfallen (die Bootsauswahl bei der Karte bleibt): gemerkte Auswahl ignorieren
+    s = ersetzen(s, 'JSON.parse(localStorage.getItem("boatSel")||"[]")', "[]")
+    s = ersetzen(s, "</style>\n</head>", EXTRA_CSS + "</style>\n</head>")
+    # Datenschutz: nichts im Browser des Besuchers speichern (kein localStorage), Einstellungen gelten nur für den Besuch
+    s = ersetzen(s, "<style>", SPEICHER_AUS + "<style>")
+    return s
+
+
+def prognose_holen():
+    ziel = DIST / "data" / "prognose.json"
+    try:
+        req = urllib.request.Request(FORECAST, headers={"User-Agent": "pegel-website/1.0"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            j = json.load(r)
+        if not j.get("daily", {}).get("time"):
+            raise ValueError("leere Antwort")
+        ziel.write_text(json.dumps({"daily": j["daily"]}), encoding="utf-8")
+        print("Prognose: ok")
+    except Exception as e:
+        print(f"Hinweis: Prognose nicht aktualisiert ({e})", file=sys.stderr)
+
+
+def main():
+    alt = DIST / "data" / "prognose.json"
+    behalten = alt.read_bytes() if alt.exists() else None      # alte Prognose bleibt, falls der Abruf scheitert
+    if DIST.exists():
+        shutil.rmtree(DIST)
+    DIST.mkdir(parents=True)
+    (DIST / "embed.html").write_text(seite_bauen(), encoding="utf-8")
+    shutil.copytree(WEB / "lib", DIST / "lib")
+    shutil.copytree(ROOT / "karte", DIST / "karte")
+    shutil.copytree(ROOT / "data", DIST / "data", ignore=shutil.ignore_patterns("regatten.json"))
+    if behalten:
+        (DIST / "data" / "prognose.json").write_bytes(behalten)
+    prognose_holen()
+    n = sum(1 for p in DIST.rglob("*") if p.is_file())
+    print(f"Fertig: {DIST} ({n} Dateien)")
+
+
+if __name__ == "__main__":
+    main()

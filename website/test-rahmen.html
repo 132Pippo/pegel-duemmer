@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test: Pegel im Rahmen</title></head>
+<body style="margin:0;padding:12px;font-family:system-ui">
+<h2>aktueller Pegelstand</h2>
+<!-- So kommt es in den WordPress-Block "Eigenes HTML" (hier mit lokaler Adresse zum Testen) -->
+<iframe id="pegelrahmen" src="dist/embed.html" scrolling="no" style="width:100%;height:1200px;border:0;display:block"></iframe>
+<script>
+(function(){
+  var f=document.getElementById('pegelrahmen');
+  function anpassen(){ try{ var d=f.contentDocument; if(!d||!d.documentElement) return;
+    var h=d.documentElement.offsetHeight; if(h>200 && Math.abs(h-f.offsetHeight)>2) f.style.height=h+'px'; }catch(e){} }
+  f.addEventListener('load',function(){ anpassen(); setInterval(anpassen,500); });
+  window.addEventListener('resize',anpassen);
+})();
+</script>
+<p>Text unter dem Pegel</p>
+</body></html>

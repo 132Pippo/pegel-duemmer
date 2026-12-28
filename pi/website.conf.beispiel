@@ -1,0 +1,13 @@
+# Vorlage für die SFTP-Zugangsdaten zur Website.
+# Auf dem Pi kopieren nach pi/website.conf und dort ausfüllen:
+#   cp pi/website.conf.beispiel pi/website.conf
+#   chmod 600 pi/website.conf
+#   nano pi/website.conf
+# Die Datei pi/website.conf wird NIE zu GitHub hochgeladen (steht in .gitignore).
+
+host = ssh.strato.de
+user = BENUTZERNAME
+password = PASSWORT
+# Zielordner auf dem Webspace (dort liegt embed.html). Bei einem Zugang, der nur den
+# Ordner "pegel" sieht, hier einen Punkt eintragen: pfad = .
+pfad = pegel

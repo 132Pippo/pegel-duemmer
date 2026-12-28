@@ -61,6 +61,13 @@ else
   fi
 fi
 
+# Website (Strato): Einbettungsfassung bauen und per SFTP hochladen. Nur aktiv, wenn
+# pi/website.conf existiert. Ein Fehler hier stört die GitHub-Aktualisierung oben nicht.
+if [ -f "$PROJEKT/pi/website.conf" ]; then
+  python3 website/bauen.py || log "Hinweis: website/bauen.py meldete einen Fehler"
+  python3 website/hochladen.py || log "FEHLER: Hochladen zur Website fehlgeschlagen"
+fi
+
 # Eigene Sicherung des Archivs auf dem Pi: eine Kopie pro Tag, 30 Tage lang
 mkdir -p "$SICHERUNG"
 HEUTE="$SICHERUNG/duemmer-ost-$(date +%F).csv"
