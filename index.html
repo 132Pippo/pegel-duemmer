@@ -878,7 +878,8 @@ function renderRain(xmin, xmax, lines){
     rainChart = new Chart($("rainChart"),{
       type:"bar", plugins:[regattaPlugin, crossPlugin],
       data:{datasets:[
-        {label:"Regen",data:rp,backgroundColor:css("--rain"),borderWidth:0,barPercentage:.9,categoryPercentage:1},
+        // grouped:false: Regen geht nach oben, Verdunstung nach unten – beide dürfen die volle Tagesbreite nutzen
+        {label:"Regen",data:rp,backgroundColor:css("--rain"),borderWidth:0,barPercentage:.9,categoryPercentage:1,grouped:false},
         // [1] Normalwert: Monatsmittel (Monatsansicht) bzw. kumulierte Normalkurve (Kalenderjahr)
         {type:"line",label:"Normal",data:[],yAxisID:"y",borderColor:css("--text"),backgroundColor:"transparent",
           borderWidth:1.6,borderDash:[5,3],pointRadius:0,pointHitRadius:6,fill:false,tension:0},
@@ -886,7 +887,7 @@ function renderRain(xmin, xmax, lines){
         {type:"line",label:"Summe seit 1.1.",data:[],yAxisID:"y2",borderColor:css("--accent"),backgroundColor:"transparent",
           borderWidth:2,pointRadius:0,pointHitRadius:6,fill:false,tension:0},
         // [3] Verdunstung der Wasserfläche: Balken nach unten (negative Werte), gegen den Regen nach oben
-        {type:"bar",label:"Verdunstung (See, geschätzt)",data:[],yAxisID:"y",backgroundColor:css("--evap"),borderWidth:0,barPercentage:.9,categoryPercentage:1},
+        {type:"bar",label:"Verdunstung (See, geschätzt)",data:[],yAxisID:"y",backgroundColor:css("--evap"),borderWidth:0,barPercentage:.9,categoryPercentage:1,grouped:false},
         // [4] Regen − Verdunstung, kumuliert seit 1. Januar (nur Kalenderjahr, rechte Achse)
         // Fläche bis zur Nulllinie: grün = mehr Regen als Verdunstung, orange = mehr Verdunstung als Regen
         {type:"line",label:"Bilanz",data:[],yAxisID:"y2",borderColor:css("--bil"),borderWidth:1.8,pointRadius:0,pointHitRadius:6,
@@ -999,8 +1000,8 @@ function renderRain(xmin, xmax, lines){
   const fd = (fcShown() && showEvap && lastX!==null) ? fc.days.filter(p=>p.x>lastX) : [];
   const fR = fd.map(p=>({x:p.x,y:p.P})), fE = fd.map(p=>({x:p.x,y:-p.E}));
   const fB = []; if(fd.length && bLine.length && bAxis==="y2"){ let s=bLine[bLine.length-1].y; fB.push({x:lastX,y:s}); for(const p of fd){ s+=p.P-p.E; fB.push({x:p.x,y:+s.toFixed(1)}); } }
-  ds.push({type:"bar",label:"Regen (Vorhersage)",data:fR,yAxisID:"y",backgroundColor:"transparent",borderColor:css("--rain"),borderWidth:1.4,barPercentage:.9,categoryPercentage:1},
-          {type:"bar",label:"Verdunstung (Vorhersage)",data:fE,yAxisID:"y",backgroundColor:"transparent",borderColor:css("--evap"),borderWidth:1.4,barPercentage:.9,categoryPercentage:1},
+  ds.push({type:"bar",label:"Regen (Vorhersage)",data:fR,yAxisID:"y",backgroundColor:"transparent",borderColor:css("--rain"),borderWidth:1.4,barPercentage:.9,categoryPercentage:1,grouped:false},
+          {type:"bar",label:"Verdunstung (Vorhersage)",data:fE,yAxisID:"y",backgroundColor:"transparent",borderColor:css("--evap"),borderWidth:1.4,barPercentage:.9,categoryPercentage:1,grouped:false},
           {type:"line",label:"Bilanz-Prognose (Umriss = Vorhersage)",data:fB,yAxisID:"y2",borderColor:css("--bil"),borderWidth:1.8,borderDash:[4,4],pointRadius:0,pointHitRadius:6,tension:0,order:5,fill:false});
   // Klartext unter dem Diagramm: Hat im angezeigten Zeitraum der Regen oder die Verdunstung überwogen?
   const note = $("wbNote");
