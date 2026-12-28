@@ -5,3 +5,5 @@ __pycache__/
 _site/
 *.tmp
 docs/
+pi/aktualisieren.log
+pi/*.tmp
