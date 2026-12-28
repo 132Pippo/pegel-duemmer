@@ -1041,9 +1041,11 @@ function renderRain(xmin, xmax, lines){
       // Die rechte Achse behält ihre natürliche Spanne; die linke wird so gelegt, dass beide Nulllinien übereinanderliegen.
       // Ist die Bilanz fast nur negativ, bekommt die rechte Achse oben etwas Luft, damit die Nulllinie bei höchstens 60 % liegt.
       const up = Math.max(upper, -lower*0.67);
-      const z = -lower/(up-lower), L = Math.max(rainTop/(1-z), evapTop/z)*1.1;
+      // z = Anteil unter der Nulllinie. Mindestens so viel, wie die Verdunstungsbalken brauchen: sonst würde bei fast
+      // nur positiver Bilanz (z nahe 0) die linke Achse riesig und die Regenbalken winzig.
+      const z = Math.max(-lower/(up-lower), Math.min(0.6, evapTop/(rainTop+evapTop))), L = Math.max(rainTop/(1-z), evapTop/z)*1.1;
       sc.y.min = -z*L; sc.y.max = (1-z)*L;
-      const R = (up-lower)*1.05; y2min = -z*R; y2max = (1-z)*R;
+      const R = Math.max(upper/(1-z), -lower/z)*1.05; y2min = -z*R; y2max = (1-z)*R;
     } else if(evapTop>0){
       // nur positive Summen rechts: die Nulllinie der linken Achse (Verdunstungsbalken nach unten) bestimmt die rechte
       const lMax = rainTop*1.1, lMin = -evapTop*1.1, z = -lMin/(lMax-lMin);
