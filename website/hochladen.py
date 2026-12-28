@@ -91,14 +91,15 @@ def main():
         return 0
 
     ziel = cfg["pfad"].strip("/")
-    befehle = ["set sftp:connect-program \"ssh -a -x -o StrictHostKeyChecking=yes\"", "set cmd:fail-exit yes",
+    befehle = ["set sftp:connect-program \"ssh -a -x -o StrictHostKeyChecking=yes\"",
                "set net:max-retries 2", "set net:timeout 30",
                f"open -u {q(cfg['user'])},{q(cfg['password'])} sftp://{cfg['host']}"]
     ordner = sorted({str(Path(rel).parent.as_posix()) for rel in geaendert} | {"."})
     for o in ordner:
         pfad = ziel if o == "." else f"{ziel}/{o}"
-        if pfad:
-            befehle.append(f"mkdir -p {q(pfad)}")
+        if pfad and pfad != ".":
+            befehle.append(f"mkdir -p {q(pfad)}")     # darf scheitern, wenn der Ordner schon da ist
+    befehle.append("set cmd:fail-exit yes")           # ab hier bricht jeder Fehler beim Hochladen ab
     for rel in geaendert:
         sub = Path(rel).parent.as_posix()
         pfad = ziel if sub == "." else f"{ziel}/{sub}"
