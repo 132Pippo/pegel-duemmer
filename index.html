@@ -912,6 +912,12 @@ function renderRain(xmin, xmax, lines){
     });
   }
   const ds = rainChart.data.datasets, sc = rainChart.options.scales;
+  // Bei vielen Balken (Kalenderjahr, "Alles") ist jeder nur rund 1 px breit und wirkt dann blass: kräftiger und lückenlos zeichnen
+  const dicht = rp.length>120;
+  for(const [i,farbe] of [[0,"--rain"],[3,"--evap"]]){
+    ds[i].backgroundColor = dicht ? css(farbe).replace(/[\d.]+\)$/,".95)") : css(farbe);
+    ds[i].barPercentage = dicht ? 1 : .9;
+  }
   ds.length = 5;                                    // Vergleichslinien der letzten Darstellung entfernen
   if(cmp){
     // Jahresvergleich: je Jahr die kumulierte Niederschlagssumme seit 1. Januar, dazu die Normalkurve
