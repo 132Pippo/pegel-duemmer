@@ -14,11 +14,17 @@ veröffentlicht. Der GitHub-Job bleibt als Reserve bestehen.
 ## Einrichtung
 
 ### 1. Projekt holen
-Zuerst den Schlüssel für GitHub anlegen (Schritt 3), dann klonen:
+Das Projekt ist öffentlich, geklont wird zuerst ohne Schlüssel:
 
-    git clone git@github.com:132Pippo/pegel-duemmer.git
+    git clone https://github.com/132Pippo/pegel-duemmer.git
     cd pegel-duemmer
     chmod +x pi/aktualisieren.sh
+
+Nach Schritt 3 (Deploy-Key) muss die Adresse auf SSH umgestellt werden, sonst scheitert
+das Hochladen:
+
+    git remote set-url origin git@github.com:132Pippo/pegel-duemmer.git
+    git fetch origin   # prüft, dass der Zugang funktioniert
 
 ### 2. NLWKN-Schlüssel eintragen (macht der Nutzer selbst, nicht im Chat)
 Im Projektordner die Datei `secret.json` anlegen:
