@@ -78,21 +78,22 @@ Lücken im Archiv. Läuft er wieder, holt `fetch.py` die letzten 30 Tage automat
 - Nur `data/` hochladen, nie `secret.json` oder andere Dateien ändern, außer der Nutzer will es.
 - Bei Fehlern erst `pi/aktualisieren.log` lesen und dem Nutzer berichten.
 
-## Website (Strato) automatisch aktualisieren
+## Vereins-Website (Strato): eigener, von GitHub unabhängiger Lauf
 
-Der Lauf baut zusätzlich die Einbettungsfassung (`website/bauen.py`) und lädt geänderte Dateien per SFTP
-in den Ordner `pegel` des Webspace (`website/hochladen.py`). Das ist nur aktiv, wenn `pi/website.conf` existiert.
+Die Vereins-Website läuft getrennt von der Pegelapp. Sie hat eine **eigene Kopie** des Projekts auf dem Pi
+(`~/pegel-verein`), ohne Verbindung zu GitHub: kein `git`, kein Nachladen von Code, kein Deploy-Key.
+Der Lauf `pi/verein-aktualisieren.sh` holt die Werte selbst, baut die Einbettungsfassung und lädt geänderte
+Dateien per SFTP zu Strato. Die Pegelapp (`pi/aktualisieren.sh`, GitHub) bleibt davon unberührt.
 
-1. SFTP-Programm installieren: `sudo apt install lftp`
-2. Zugangsdaten eintragen (selbst, nie im Chat zeigen):
-   ```
-   cp pi/website.conf.beispiel pi/website.conf
-   chmod 600 pi/website.conf
-   nano pi/website.conf
-   ```
-   Beim Strato-Zugang, der nur den Ordner `pegel` sieht: `pfad = .`
-3. Server-Schlüssel von Strato einmal merken (sonst bricht das Hochladen aus Sicherheitsgründen ab):
-   `ssh-keyscan -t ed25519,rsa SERVERNAME >> ~/.ssh/known_hosts`
-4. Probelauf: `python3 website/bauen.py && python3 website/hochladen.py --trocken`, dann `bash pi/aktualisieren.sh` und `tail pi/aktualisieren.log`.
+Einrichtung (einmalig, auf dem Pi):
+1. Kopie anlegen, ohne `.git`:
+   `cp -r ~/projekte/pegel/pegel-duemmer ~/pegel-verein && rm -rf ~/pegel-verein/.git`
+2. Die Kopie enthält `secret.json` und `pi/website.conf`. Danach im **Original** `pi/website.conf` entfernen
+   (`mv` nach `pi/website.conf.alt`), damit nur die Kopie zur Website hochlädt.
+3. `chmod 600 ~/pegel-verein/secret.json ~/pegel-verein/pi/website.conf`
+4. Probelauf: `bash ~/pegel-verein/pi/verein-aktualisieren.sh`, dann `tail ~/pegel-verein/pi/verein.log`
+5. Cron: zweite Zeile ergänzen, `*/30 * * * * /bin/bash /home/menkephilipp/pegel-verein/pi/verein-aktualisieren.sh`
 
-`pi/website.conf` steht in `.gitignore` und darf nie hochgeladen werden. Ein Fehler beim Hochladen zur Website stört die GitHub-Aktualisierung nicht.
+Änderungen am Projekt gelangen nicht von selbst in die Kopie. Neue Dateien werden von Hand hineinkopiert.
+Server-Schlüssel von Strato einmal merken: `ssh-keyscan -t ed25519,rsa SERVERNAME >> ~/.ssh/known_hosts`
+`pi/website.conf` steht in `.gitignore` und darf nie hochgeladen werden.
