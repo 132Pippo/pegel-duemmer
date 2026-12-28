@@ -36,8 +36,8 @@ def konfig_lesen() -> dict:
         sys.exit(0)
     cfg = {}
     for zeile in KONFIG.read_text(encoding="utf-8").splitlines():
-        zeile = zeile.split("#", 1)[0].strip()
-        if "=" in zeile:
+        zeile = zeile.strip()
+        if zeile and not zeile.startswith("#") and "=" in zeile:   # ein # im Passwort ist erlaubt
             k, v = zeile.split("=", 1)
             cfg[k.strip().lower()] = v.strip()
     fehlt = [k for k in ("host", "user", "password") if not cfg.get(k)]
