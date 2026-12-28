@@ -41,10 +41,27 @@ EXTRA_CSS = """
   .kopf .sub{color:var(--muted)}
   .tabp[data-tab=karte]{margin-top:14px}
   #boatDd{display:none!important}
+  .rechtl{margin:18px 2px 4px;padding-top:10px;border-top:1px solid var(--line,#d0d7de);font-size:11.5px;line-height:1.5;color:var(--muted)}
+  .rechtl b{color:inherit}
   /* Feste Kartenhöhe: im Rahmen darf nichts von der Fensterhöhe abhängen, sonst wächst der Rahmen endlos */
   html,body{overflow:hidden}
   #seeMap{height:560px!important;min-height:0!important}
   @media (max-width:700px){#seeMap{height:440px!important}}
+"""
+
+
+FUSS = """  <div class="rechtl">
+    <b>Quellen:</b> Wasserstand: NLWKN, <a href="https://www.pegelonline.nlwkn.niedersachsen.de" target="_blank" rel="noopener">www.pegelonline.nlwkn.niedersachsen.de</a>
+    (aktuelle Rohwerte) und Landesdatenbank <a href="https://www.wasserdaten.niedersachsen.de" target="_blank" rel="noopener">www.wasserdaten.niedersachsen.de</a> (Tageswerte).
+    Niederschlag: Deutscher Wetterdienst, Station Diepholz. Verdunstung und Wettervorhersage: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).
+    Seetiefen: NLWKN, Echolot-Vermessung 2018/19. Gel&auml;nde: &copy; GeoBasis-DE/LGLN (CC BY 4.0), Daten ge&auml;ndert.
+    Geb&auml;ude, Stra&szlig;en und Gew&auml;sser: &copy; OpenStreetMap-Mitwirkende (ODbL). Darstellung mit Chart.js und three.js (MIT).<br>
+    <b>Hinweis:</b> Die Wasserst&auml;nde sind ungepr&uuml;fte Rohdaten und k&ouml;nnen Fehler und L&uuml;cken enthalten; Ausf&auml;lle der Datenbereitstellung sind m&ouml;glich.
+    Die Tiefenkarte, die Tiefenangaben und die Aussagen &bdquo;tief genug&ldquo; sind Sch&auml;tzungen, Tonnen und Naturschutzgebiet sind nur ungef&auml;hr eingezeichnet.
+    Alle Angaben erfolgen ohne Gew&auml;hr f&uuml;r Richtigkeit, Vollst&auml;ndigkeit und Aktualit&auml;t. Sie ersetzen weder das Lot noch Seekarte, Tonnen und Beschilderung vor Ort und sind
+    <b>nicht zur Navigation</b> bestimmt. Eine Haftung f&uuml;r Sch&auml;den aus der Nutzung ist ausgeschlossen, soweit gesetzlich zul&auml;ssig.
+    Betreiber: Seglervereinigung H&uuml;de e.V.
+  </div>
 """
 
 
@@ -69,6 +86,7 @@ def seite_bauen() -> str:
     s = ersetzen(s, 'const r = await fetch(REG_URL,{cache:"no-store"});', "const r = {ok:false};")
     # Tiefgangslinien im Diagramm entfallen (die Bootsauswahl bei der Karte bleibt): gemerkte Auswahl ignorieren
     s = ersetzen(s, 'JSON.parse(localStorage.getItem("boatSel")||"[]")', "[]")
+    s = ersetzen(s, '  </div>\n</div>\n\n<script src="lib/chart.umd.min.js">', '  </div>\n' + FUSS + '</div>\n\n<script src="lib/chart.umd.min.js">')
     s = ersetzen(s, "</style>\n</head>", EXTRA_CSS + "</style>\n</head>")
     # Datenschutz: nichts im Browser des Besuchers speichern (kein localStorage), Einstellungen gelten nur für den Besuch
     s = ersetzen(s, "<style>", SPEICHER_AUS + "<style>")
