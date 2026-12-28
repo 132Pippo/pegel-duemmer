@@ -87,6 +87,13 @@ def seite_bauen() -> str:
     # Tiefgangslinien im Diagramm entfallen (die Bootsauswahl bei der Karte bleibt): gemerkte Auswahl ignorieren
     s = ersetzen(s, 'JSON.parse(localStorage.getItem("boatSel")||"[]")', "[]")
     s = ersetzen(s, '  </div>\n</div>\n\n<script src="lib/chart.umd.min.js">', '  </div>\n' + FUSS + '</div>\n\n<script src="lib/chart.umd.min.js">')
+    # Quellen und Lizenzen stehen gesammelt im Block unter der Seite: in der Karten-Info nicht doppelt
+    s = ersetzen(s, 'Tiefenvermessung per Echolot 2018/19, aus den veröffentlichten Karten abgelesen und geglättet. Am Ufer ist die Tiefe nur geschätzt. <b>Nicht zur Navigation.</b><br>',
+                 'Tiefenvermessung per Echolot 2018/19, aus den veröffentlichten Karten abgelesen und geglättet. Am Ufer ist die Tiefe nur geschätzt.<br>')
+    s = re.sub(r'Maßgeblich sind die Tonnen auf dem Wasser\.<br>\n\s*Gelände: [^\n]*</div>', 'Maßgeblich sind die Tonnen auf dem Wasser.</div>', s, count=1)
+    if "GeoBasis-DE/LGLN" in s.split('<div class="rechtl">')[0]:
+        sys.exit("Fehler: doppelte Lizenzzeile in der Karten-Info konnte nicht entfernt werden")
+    s = ersetzen(s, '<details class="info"><summary>Info und Quellen</summary>\n    <div class="note">Verschieben', '<details class="info"><summary>Info zur Karte</summary>\n    <div class="note">Verschieben')
     s = ersetzen(s, "</style>\n</head>", EXTRA_CSS + "</style>\n</head>")
     # Datenschutz: nichts im Browser des Besuchers speichern (kein localStorage), Einstellungen gelten nur für den Besuch
     s = ersetzen(s, "<style>", SPEICHER_AUS + "<style>")
