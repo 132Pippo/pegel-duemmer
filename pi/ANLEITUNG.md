@@ -91,6 +91,8 @@ in den Ordner `pegel` des Webspace (`website/hochladen.py`). Das ist nur aktiv, 
    nano pi/website.conf
    ```
    Beim Strato-Zugang, der nur den Ordner `pegel` sieht: `pfad = .`
-3. Probelauf: `python3 website/bauen.py && python3 website/hochladen.py --trocken`, dann `bash pi/aktualisieren.sh` und `tail pi/aktualisieren.log`.
+3. Server-Schlüssel von Strato einmal merken (sonst bricht das Hochladen aus Sicherheitsgründen ab):
+   `ssh-keyscan -t ed25519,rsa ssh.strato.de >> ~/.ssh/known_hosts`
+4. Probelauf: `python3 website/bauen.py && python3 website/hochladen.py --trocken`, dann `bash pi/aktualisieren.sh` und `tail pi/aktualisieren.log`.
 
 `pi/website.conf` steht in `.gitignore` und darf nie hochgeladen werden. Ein Fehler beim Hochladen zur Website stört die GitHub-Aktualisierung nicht.

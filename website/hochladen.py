@@ -14,6 +14,8 @@ Das Passwort wird lftp über die Standardeingabe übergeben, nie als Programmarg
 Aufruf:  python3 website/hochladen.py [--trocken]      (--trocken: nur anzeigen, nichts senden)
 Beendet sich mit 0, wenn alles aktuell ist oder hochgeladen wurde, sonst mit 1.
 Benötigt das Programm lftp (sudo apt install lftp).
+Der Server-Schlüssel muss vorher einmal in ~/.ssh/known_hosts stehen (ssh-keyscan, siehe pi/ANLEITUNG.md);
+ein unbekannter oder geänderter Schlüssel bricht ab, damit niemand das Passwort abfangen kann.
 """
 import hashlib
 import json
@@ -89,7 +91,7 @@ def main():
         return 0
 
     ziel = cfg["pfad"].strip("/")
-    befehle = ["set sftp:auto-confirm yes", "set cmd:fail-exit yes",
+    befehle = ["set sftp:connect-program \"ssh -a -x -o StrictHostKeyChecking=yes\"", "set cmd:fail-exit yes",
                "set net:max-retries 2", "set net:timeout 30",
                f"open -u {q(cfg['user'])},{q(cfg['password'])} sftp://{cfg['host']}"]
     ordner = sorted({str(Path(rel).parent.as_posix()) for rel in geaendert} | {"."})
