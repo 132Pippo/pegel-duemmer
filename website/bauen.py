@@ -41,6 +41,14 @@ EXTRA_CSS = """
   .kopf .sub{color:var(--muted)}
   .tabp[data-tab=karte]{margin-top:14px}
   #boatDd{display:none!important}
+  /* Vereinsseite schlank: keine doppelte Stand-Zeile (Fehlermeldungen bleiben), keine Regenzeile, keine Archiv-Angabe */
+  .kopf{margin-bottom:0} .kopf .sub:not(:has(.err)){display:none}
+  .kopf2 .wx2{display:none}
+  .foot span+span{display:none}
+  /* Regen und Verdunstung sind zugeklappt, bis der Besucher sie öffnet */
+  .regenknopf{width:100%;margin-top:8px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:.92rem;cursor:pointer}
+  .regenzu #rainbox,.regenzu #wbNote{display:none!important}
+  .rechtl details{margin-top:6px} .rechtl summary{font-size:11.5px;padding:4px 10px}
   .rechtl{margin:18px 2px 4px;padding-top:10px;border-top:1px solid var(--line,#d0d7de);font-size:11.5px;line-height:1.5;color:var(--muted)}
   .rechtl b{color:inherit}
   .rechtl a{color:inherit}
@@ -53,6 +61,9 @@ EXTRA_CSS = """
 
 
 FUSS = """  <div class="rechtl">
+    Quelle Wasserstand: NLWKN, <a href="https://www.pegelonline.nlwkn.niedersachsen.de" target="_blank" rel="noopener">www.pegelonline.nlwkn.niedersachsen.de</a>
+    (ungepr&uuml;fte Rohdaten). Alle Angaben ohne Gew&auml;hr, <b>nicht zur Navigation</b>.
+    <details><summary>Quellen und Hinweise</summary>
     <b>Quellen:</b> Wasserstand: NLWKN, <a href="https://www.pegelonline.nlwkn.niedersachsen.de" target="_blank" rel="noopener">www.pegelonline.nlwkn.niedersachsen.de</a>
     (aktuelle Rohwerte) und Landesdatenbank <a href="https://www.wasserdaten.niedersachsen.de" target="_blank" rel="noopener">www.wasserdaten.niedersachsen.de</a> (Tageswerte).
     Niederschlag: Deutscher Wetterdienst, Station Diepholz. Verdunstung und Wettervorhersage: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>), Daten weiterverarbeitet.
@@ -63,6 +74,7 @@ FUSS = """  <div class="rechtl">
     Alle Angaben erfolgen ohne Gew&auml;hr f&uuml;r Richtigkeit, Vollst&auml;ndigkeit und Aktualit&auml;t. Sie ersetzen weder das Lot noch Seekarte, Tonnen und Beschilderung vor Ort und sind
     <b>nicht zur Navigation</b> bestimmt. Eine Haftung f&uuml;r Sch&auml;den aus der Nutzung ist ausgeschlossen, soweit gesetzlich zul&auml;ssig.
     Betreiber: Seglervereinigung H&uuml;de e.V.
+    </details>
   </div>
 """
 
@@ -106,6 +118,15 @@ def seite_bauen() -> str:
     if "GeoBasis-DE/LGLN" in s.split('<div class="rechtl">')[0]:
         sys.exit("Fehler: doppelte Lizenzzeile in der Karten-Info konnte nicht entfernt werden")
     s = ersetzen(s, '<details class="info"><summary>Info und Quellen</summary>\n    <div class="note">Verschieben', '<details class="info"><summary>Info zur Karte</summary>\n    <div class="note">Verschieben')
+    # Regenfeld hinter einem Knopf. Solange es zu ist, trägt das Pegeldiagramm selbst die Datumsbeschriftung.
+    s = ersetzen(s, '<div class="rainbox" id="rainbox">',
+                 '<button type="button" class="regenknopf" aria-expanded="false" onclick="var z=this.parentNode.classList.toggle(\'regenzu\');'
+                 'this.setAttribute(\'aria-expanded\',String(!z));this.textContent=z?\'Regen und Verdunstung anzeigen\':\'Regen und Verdunstung ausblenden\';render()">'
+                 'Regen und Verdunstung anzeigen</button>\n    <div class="rainbox" id="rainbox">')
+    s = ersetzen(s, "const showRain = rainOn && rain.length>0;", 'const showRain = rainOn && rain.length>0 && !document.querySelector(".regenzu");')
+    s = re.sub(r'<div class="card">(\n    <!-- Bedienleiste)', r'<div class="card regenzu">\1', s, count=1)
+    if 'class="card regenzu"' not in s:
+        sys.exit("Fehler: Diagrammkarte nicht gefunden (index.html geändert?)")
     s = ersetzen(s, "</style>\n</head>", EXTRA_CSS + "</style>\n</head>")
     # Datenschutz: nichts im Browser des Besuchers speichern (kein localStorage), Einstellungen gelten nur für den Besuch
     s = ersetzen(s, "<style>", SPEICHER_AUS + "<style>")
