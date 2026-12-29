@@ -115,6 +115,8 @@
   table.rct tfoot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0}
   table.rct .pos{color:var(--accent)} table.rct .neg{color:var(--soll-dev)}
   /* Zeitraffer unter der 3D-Karte */
+  .seemodus{display:flex;margin-top:10px} .seemodus button{flex:1}
+  #seeTest{margin-top:10px} #seeTest[hidden]{display:none}
   .tlwrap{position:relative}
   .tlbadge{position:absolute;left:10px;top:10px;z-index:2;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;
     padding:6px 12px;line-height:1.35;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:.85rem}
@@ -170,7 +172,7 @@
     body[data-tab=karte] .seeTitel{display:none}
     body[data-tab=karte] .wrap{padding:8px}
     body[data-tab=karte] .tabp[data-tab=karte].card, body[data-tab=karte] .tabp[data-tab=karte] .card{padding:10px}
-    #seeMap{height:calc(100vh - 400px)!important;height:calc(100dvh - 400px)!important;min-height:300px}
+    #seeMap{height:calc(100vh - 365px)!important;height:calc(100dvh - 365px)!important;min-height:300px}
     #tlBar{margin-top:8px}
   }
 </style>
@@ -247,17 +249,21 @@
     <div class="note" id="seeInfo">Karte wird geladen…</div>
     <div class="controls">
       <label>Boot <select id="seeFlach" aria-label="Bootsklasse: zu flache Stellen markieren"><option value="0">keines</option></select></label>
-      <details class="einst"><summary>Wasserstand ändern</summary>
-        <div class="zeile">
-          <label>Wasserstand <input type="range" id="seePegel" min="150" max="240" step="1" style="vertical-align:middle"> <b id="seePegelTxt"></b></label>
-          <button type="button" class="ctl" id="seeNow">aktuell</button>
-        </div>
-      </details>
     </div>
     <div class="note" id="seeShare" style="margin:6px 0"></div>
     <div class="tlwrap">
       <div id="seeMap" style="height:min(62vh,620px);border-radius:10px;overflow:hidden;touch-action:none"></div>
       <div class="tlbadge" id="tlBadge" hidden></div>
+    </div>
+    <div class="seg seemodus" id="seeModus" role="group" aria-label="Ansicht der Karte">
+      <button type="button" data-m="zeit" class="active" aria-pressed="true">Jahresverlauf</button>
+      <button type="button" data-m="test" aria-pressed="false">Wasserstand testen</button>
+    </div>
+    <div class="einst" id="seeTest" hidden>
+      <div class="zeile">
+        <label><input type="range" id="seePegel" aria-label="Wasserstand" min="150" max="240" step="1" style="vertical-align:middle"> <b id="seePegelTxt"></b></label>
+        <button type="button" class="ctl" id="seeNow">aktuell</button>
+      </div>
     </div>
     <div class="tlbar" id="tlBar" hidden>
       <button type="button" class="ctl" id="tlPlay">&#9654; Abspielen</button>
@@ -1524,6 +1530,14 @@ function initTimelapse(){
   window.tlStop = ()=>{ stop(); $("tlBadge").hidden=true; $("tlHeute").hidden=true; };                    // Wasserstand-Regler / "aktuell" beenden den Zeitraffer
   $("tlHeute").addEventListener("click",()=>{ sel.value=list[0]; load(sel.value); show(tlDays.length-1,false); $("seeNow").click(); });  // zurück zum aktuellen Pegel
   $("tlBar").hidden=$("tlChartBox").hidden=false;
+  // Umschalter: entweder Jahresverlauf oder selbst gewählter Wasserstand
+  $("seeModus").addEventListener("click",e=>{
+    const b=e.target.closest("button"); if(!b || b.classList.contains("active")) return;
+    const test = b.dataset.m==="test";
+    $("seeModus").querySelectorAll("button").forEach(x=>{ x.classList.toggle("active",x===b); x.setAttribute("aria-pressed",String(x===b)); });
+    $("seeTest").hidden=!test; $("tlBar").hidden=$("tlChartBox").hidden=test;
+    if(test){ stop(); $("seeNow").click(); } else $("tlHeute").click();             // beide Male zurück zum aktuellen Pegel
+  });
   load(sel.value);
   show(tlDays.length-1, false);                                                // Zeiger auf den neuesten Tag
 }
@@ -1590,7 +1604,7 @@ new IntersectionObserver((entries, observer) => {
     el("seeLegend").innerHTML = `<span style="display:block;width:100%;font-size:.8rem"><span style="display:block;max-width:420px;margin:0 auto"><span class="boatslabel">Tiefe (m)</span>`
       + `<span style="display:block;height:12px;border:1px solid var(--line);background:linear-gradient(to right,${verlauf})"></span>`
       + `<span style="display:block;position:relative;height:1.3em">${marken}</span></span></span>`
-      + sw(map.flatColor, "schraffiert: zu flach für das Boot") + " " + sw(map.dryColor, "trocken") + " " + sw("#6f8f4a", "Naturschutzgebiet (gesperrt)") + " " + sw("#f57c00", "Tonnen 0–8, Kreis 1 sm") + ' <span style="font-size:.8rem">· dunkle Linien: Tiefenlinien alle 10 cm</span>';
+      + sw(map.flatColor, "schraffiert: zu flach für das Boot") + " " + sw(map.dryColor, "trocken") + " " + sw("#6f8f4a", "Naturschutzgebiet (gesperrt)") + " " + sw("#f57c00", "Tonnenkreis") + ' <span style="font-size:.8rem">· dunkle Linien: Tiefenlinien alle 10 cm</span>';
     zeigen();
   }).catch(e => { el("seeInfo").textContent = "Die 3D-Karte konnte nicht geladen werden."; console.warn(e); });
 }, { rootMargin: "300px" }).observe(el("seeCard"));
