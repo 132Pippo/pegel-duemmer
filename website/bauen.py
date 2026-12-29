@@ -29,14 +29,6 @@ SPEICHER_AUS = ('<script>(function(){var s={getItem:function(){return null},setI
                 'try{Object.defineProperty(window,"sessionStorage",{get:function(){return s},configurable:true})}catch(e){}'
                 '})();</script>\n')
 
-SCHRIFTEN = "".join(
-    f"  @font-face{{font-family:{name};font-weight:{gewicht};font-display:swap;src:url(/wp-content/astra-local-fonts/{datei}) format('woff2')}}\n"
-    for name, gewicht, datei in (
-        ("Lato", 400, "lato/S6uyw4BMUTPHjx4wXg.woff2"),
-        ("Lato", 700, "lato/S6u9w4BMUTPHh6UVSwiPGQ.woff2"),
-        ("Oswald", "400 700", "oswald/TK3IWkUHHAIjg75cFRf3bXL8LICs1_Fv40pKlN4NNSeSASz7FmlWHYg.woff2"),
-    ))
-
 EXTRA_CSS = """
   /* ---- Einbettung: nur Pegel und Karte, ohne Kopf und Reiter ---- */
   body{background:transparent;padding-bottom:0!important}
@@ -57,21 +49,6 @@ EXTRA_CSS = """
   .regenknopf{width:100%;margin-top:8px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:.92rem;cursor:pointer}
   .regenzu #rainbox,.regenzu #wbNote{display:none!important}
   .rechtl details{margin-top:6px} .rechtl summary{font-size:11.5px;padding:4px 10px}
-  /* Aussehen wie die Vereinsseite: Lato/Oswald, Rot, Grau, fast eckig, immer hell.
-     Die Schriften liegen auf derselben Domain (Theme); ohne sie greift die Ersatzschrift. */
-  :root{--bg:transparent;--text:#444444;--line:#dddddd;color-scheme:light}
-  body{font-family:Lato,system-ui,sans-serif;background:transparent}
-  h2,.value,.kopf2 b.wbz,.rechtl summary,.seg button,.regenknopf,.tlbar .ctl,summary{font-family:Oswald,Lato,sans-serif}
-  h2{font-weight:700} .value,.kopf2 .kz .value{font-weight:400}
-  .card,.seg button,.seg button:first-child,.seg button:last-child,.controls select,.controls .ctl,.tlbar select,.tlbar .ctl,.tlheute,.einst .ctl,
-  .regenknopf,details>summary,#seeMap,.tlbadge{border-radius:2px!important}
-  .card{box-shadow:none}
-  .seg button.active,.controls .ctl.active,.tlbar .ctl{background:#dd2323;border-color:#dd2323;color:#fff}
-  .controls select.active{border-color:#dd2323;box-shadow:0 0 0 1px #dd2323}
-  .regenknopf{color:#dd2323;border-color:#dd2323}
-  input[type=range]{accent-color:#dd2323}
-  .rechtl a{color:#dd2323}
-  #seeMap [role=group]{border-radius:2px!important} #seeMap [aria-pressed="true"]{background:#dd2323!important}
   .rechtl{margin:18px 2px 4px;padding-top:10px;border-top:1px solid var(--line,#d0d7de);font-size:11.5px;line-height:1.5;color:var(--muted)}
   .rechtl b{color:inherit}
   .rechtl a{color:inherit}
@@ -150,11 +127,7 @@ def seite_bauen() -> str:
     s = re.sub(r'<div class="card">(\n    <!-- Bedienleiste)', r'<div class="card regenzu">\1', s, count=1)
     if 'class="card regenzu"' not in s:
         sys.exit("Fehler: Diagrammkarte nicht gefunden (index.html geändert?)")
-    # Die Vereinsseite ist immer hell: die dunkle Farbgebung der App entfällt
-    s, n = re.subn(r"  @media \(prefers-color-scheme: dark\)\{\n    :root\{.*?\}\n  \}\n", "", s, count=1, flags=re.S)
-    if n != 1:
-        sys.exit("Fehler: dunkle Farbgebung nicht gefunden (index.html geändert?)")
-    s = ersetzen(s, "</style>\n</head>", SCHRIFTEN + EXTRA_CSS + "</style>\n</head>")
+    s = ersetzen(s, "</style>\n</head>", EXTRA_CSS + "</style>\n</head>")
     # Datenschutz: nichts im Browser des Besuchers speichern (kein localStorage), Einstellungen gelten nur für den Besuch
     s = ersetzen(s, "<style>", SPEICHER_AUS + "<style>")
     return s
