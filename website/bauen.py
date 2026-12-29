@@ -47,7 +47,7 @@ EXTRA_CSS = """
   .foot span+span{display:none}
   /* Regen und Verdunstung sind zugeklappt, bis der Besucher sie öffnet */
   .regenknopf{width:100%;margin-top:8px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:.92rem;cursor:pointer}
-  .regenzu #rainbox,.regenzu #wbNote{display:none!important}
+  .regenzu #rainbox,.regenzu #wbNote,.regenzu #roRegen{display:none!important}
   /* Die Jahreskurve unter der Karte gäbe es doppelt (großes Diagramm oben): nur Abspielen und Zeitregler */
   #tlChartBox{display:none!important}
   .rechtl details{margin-top:6px} .rechtl summary{font-size:11.5px;padding:4px 10px}
@@ -121,20 +121,17 @@ def seite_bauen() -> str:
         sys.exit("Fehler: doppelte Lizenzzeile in der Karten-Info konnte nicht entfernt werden")
     s = ersetzen(s, '<details class="info"><summary>Info und Quellen</summary>\n    <div class="note">Verschieben', '<details class="info"><summary>Info zur Karte</summary>\n    <div class="note">Verschieben')
     # Regenfeld hinter einem Knopf. Solange es zu ist, trägt das Pegeldiagramm selbst die Datumsbeschriftung.
-    s = ersetzen(s, '<div class="rainbox" id="rainbox">',
+    s = ersetzen(s, '<div class="readout" id="roRegen"></div>',
                  '<button type="button" class="regenknopf" aria-expanded="false" onclick="var z=this.parentNode.classList.toggle(\'regenzu\');'
                  'this.setAttribute(\'aria-expanded\',String(!z));this.textContent=z?\'Regen und Verdunstung anzeigen\':\'Regen und Verdunstung ausblenden\';render()">'
-                 'Regen und Verdunstung anzeigen</button>\n    <div class="rainbox" id="rainbox">')
+                 'Regen und Verdunstung anzeigen</button>\n    <div class="readout" id="roRegen"></div>')
     s = ersetzen(s, "const showRain = rainOn && rain.length>0;", 'const showRain = rainOn && rain.length>0 && !document.querySelector(".regenzu");')
     s = re.sub(r'<div class="card">(\n    <!-- Bedienleiste)', r'<div class="card regenzu">\1', s, count=1)
     if 'class="card regenzu"' not in s:
         sys.exit("Fehler: Diagrammkarte nicht gefunden (index.html geändert?)")
-    # Kürzeres Infofenster: ohne Quellzeile, Soll nur als Abweichung, Regen/Verdunstung/Bilanz nur bei geöffnetem Regenfeld
+    # Kürzeres Infofenster: ohne Quellzeile, Soll nur als Abweichung
     s = ersetzen(s, 'out.push(`<div class="tsrc">Quelle: ${cand.src}</div>`);', '')
     s = ersetzen(s, '`${fm(nnM(soll))} m ü. NN · <b class="${dev>=0?"up2":"dn2"}">', '`<b class="${dev>=0?"up2":"dn2"}">')
-    s = ersetzen(s, "const ok = p => p && Math.abs(p.x-t) <= tol;",
-                 'const zu = !!document.querySelector(".regenzu"), ok = p => !zu && p && Math.abs(p.x-t) <= tol;')
-    s = ersetzen(s, '(b ? ` · Bilanz ${sg(b.y)} mm` : "")', '(b && !document.querySelector(".regenzu") ? ` · Bilanz ${sg(b.y)} mm` : "")')
     s = ersetzen(s, 'aria-pressed="true">Jahresverlauf</button>', 'aria-pressed="true">Zeitraffer</button>')
     s = ersetzen(s, "</style>\n</head>", EXTRA_CSS + "</style>\n</head>")
     # Datenschutz: nichts im Browser des Besuchers speichern (kein localStorage), Einstellungen gelten nur für den Besuch

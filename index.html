@@ -84,6 +84,18 @@
       border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:.85rem;line-height:1.35;pointer-events:none;
       box-shadow:0 6px 20px rgba(0,0,0,.18)}
   .regtip .rt{display:flex;gap:8px;align-items:flex-start}
+  #chart,#rainChart{touch-action:pan-y}
+  .readout{display:none}
+  @media (hover:none){ .readout{display:flex;flex-wrap:wrap;align-content:flex-start;gap:2px 14px;min-height:5.2em;margin-top:8px;
+      padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:.85rem;line-height:1.35} }
+  .readout[hidden]{display:none}
+  .readout .th{width:100%;font-weight:700}
+  .readout .tr{display:inline-flex;gap:5px;align-items:center}
+  .readout .sw{display:inline-block;width:9px;height:9px;border-radius:2px;flex:none}
+  .readout .tl{color:var(--muted)}
+  .readout .tsrc,.readout small:not(.rd){display:none}
+  .readout .treg{width:100%}
+  .readout .hinweis{color:var(--muted)}
   .regtip .rt + .rt{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
   .regtip small{color:var(--muted)}
   .regtip{min-width:230px}
@@ -231,7 +243,9 @@
     <div class="note" id="note"></div>
     <div class="boats" id="cmpBox" style="display:none"><span class="boatslabel">Jahre wählen:</span></div>
     <div class="note" id="boatNote"></div>
+    <div class="readout" id="roPegel"></div>
     <div class="chartbox"><canvas id="chart"></canvas></div>
+    <div class="readout" id="roRegen"></div>
     <div class="rainbox" id="rainbox"><canvas id="rainChart"></canvas></div>
     <div class="wbnote" id="wbNote" style="display:none"></div>
     <!-- Fußzeile: Kennzahlen des angezeigten Zeitraums und Archivgröße -->
@@ -538,6 +552,21 @@ const crossPlugin = {
     const px=x.getPixelForValue(crossT); if(px<a.left || px>a.right) return;
     const ctx=ch.ctx; ctx.save(); ctx.strokeStyle=css("--muted"); ctx.globalAlpha=.75; ctx.lineWidth=1; ctx.setLineDash([3,3]);
     ctx.beginPath(); ctx.moveTo(px+.5,a.top); ctx.lineTo(px+.5,a.bottom); ctx.stroke(); ctx.restore();
+    // Punkt, der auf der Linie mitwandert: Wasserstand bzw. Bilanz (im Jahresvergleich je Jahr einer)
+    const pegel = ch.canvas.id==="chart", tol = (!pegel && rainMonthly() ? 16 : 1.5)*864e5;
+    let punkte = ch.data.datasets.map((d,i)=>{
+      if(!(d.isCmp || (pegel ? i<2 : i===4 || i===7)) || !ch.isDatasetVisible(i)) return null;
+      const p=nearestPt(d.data, crossT);
+      return p && Math.abs(p.x-crossT)<=tol ? {p, d} : null;
+    }).filter(Boolean);
+    if(!cmp && punkte.length>1) punkte = [punkte.sort((u,v)=>Math.abs(u.p.x-crossT)-Math.abs(v.p.x-crossT))[0]];
+    for(const {p,d} of punkte){
+      const qx=x.getPixelForValue(p.x), qy=ch.scales[d.yAxisID||"y"].getPixelForValue(p.y);
+      if(qx<a.left-1 || qx>a.right+1 || qy<a.top || qy>a.bottom) continue;
+      ctx.save(); ctx.beginPath(); ctx.arc(qx,qy,6,0,2*Math.PI);
+      ctx.fillStyle = d.isCmp ? d.borderColor : css(pegel ? "--accent" : "--text"); ctx.fill();
+      ctx.lineWidth=2.5; ctx.strokeStyle=css("--card"); ctx.stroke(); ctx.restore();
+    }
   }
 };
 // Tiefgangslinien: der Name steht direkt an der Linie (rechts), nicht in der Legende
@@ -580,7 +609,7 @@ function regatBandsAt(ch, px){
   });
 }
 const fWd = new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin",weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"});
-function crossHtml(t, px){
+function crossHtml(t, px, teil){          // teil: "pegel" (oberes Diagramm) oder "regen" (unteres)
   const mc=chart, rc=rainChart, out=[];
   const monthly = rainMonthly(), sg = v => (v>0?"+":v<0?"−":"")+fm(Math.abs(v),1);
   const row = (label, val, sw) => `<div class="tr"><span class="sw" style="${sw?`background:${sw}`:"visibility:hidden"}"></span><span class="tl">${label}</span><span class="tv">${val}</span></div>`;
@@ -589,14 +618,13 @@ function crossHtml(t, px){
   if(cmp){
     // Jahresvergleich: je gewähltes Jahr Wasserstand und Bilanz an diesem Kalendertag
     const lines = dsOf(mc).filter(d=>d.isCmp), bil = dsOf(rc).filter(d=>d.isCmp);
-    for(const d of lines){
+    for(const d of (teil==="pegel" ? lines : bil)){
       const p = nearestPt(d.data, t); if(!p || Math.abs(p.x-t)>1.5*864e5) continue;
-      const b = nearestPt((bil.find(x=>x.label===d.label)||{}).data, t);
-      out.push(row(d.label, `${fm(nnM(p.y))} m ü. NN` + (b ? ` · Bilanz ${sg(b.y)} mm` : ""), d.borderColor));
+      out.push(row(d.label, teil==="pegel" ? `${fm(nnM(p.y))} m ü. NN` : `Bilanz ${sg(p.y)} mm`, d.borderColor));
     }
-    const sp = dsOf(mc)[2].data.length ? sollCmAt(t) : null;
+    const sp = teil==="pegel" && dsOf(mc)[2].data.length ? sollCmAt(t) : null;
     if(sp!==null) out.push(row("Soll", `${fm(nnM(sp))} m ü. NN`, css("--soll")));
-  } else {
+  } else if(teil==="pegel"){
     // Wasserstand: nächster Messpunkt (Pegelonline oder Jahrbuch/Landesdatenbank)
     const cand = [[dsOf(mc)[0], "Pegelonline"], [dsOf(mc)[1], "Jahrbuch / Landesdatenbank"]].map(([d,src])=>({p:d&&nearestPt(d.data,t), src}))
       .filter(c=>c.p && Math.abs(c.p.x-t) <= 1.5*864e5).sort((a,b)=>Math.abs(a.p.x-t)-Math.abs(b.p.x-t))[0];
@@ -607,6 +635,10 @@ function crossHtml(t, px){
       out.push(`<div class="tsrc">Quelle: ${cand.src}</div>`);
       out.push(row("Soll", `${fm(nnM(soll))} m ü. NN · <b class="${dev>=0?"up2":"dn2"}">${dev>=0?"+":"−"}${fm(Math.abs(dev),0)} cm ${dev>=0?"über":"unter"} Soll</b>`, css("--soll")));
     }
+    // Regatta an diesem Zeitpunkt
+    const hits = regatBandsAt(mc, mc.scales.x.getPixelForValue(t));
+    for(const ev of hits) out.push(`<div class="treg"><b>${ev.name}</b><br><small class="rd">${regDates(ev)} · ${ev.klassen.map(k=>k.klasse).join(", ")}</small></div>`);
+  } else {
     // Regen, Verdunstung, Bilanz
     const d0 = dsOf(rc)[0], d3 = dsOf(rc)[3], d4 = dsOf(rc)[4], tol = monthly ? 16*864e5 : .6*864e5;
     const pr = d0 && nearestPt(d0.data,t), pe = d3 && nearestPt(d3.data,t), pb = d4 && nearestPt(d4.data,t);
@@ -624,30 +656,59 @@ function crossHtml(t, px){
       const what = monthly ? "Bilanz im Monat" : (yearSel ? "Bilanz seit 1.1." : "Bilanz seit Beginn");
       out.push(row(what, `<b class="${pb.y>=0?"up2":"dn2"}">${sg(pb.y)} mm</b> <small>(${sg(pb.y/10)} cm Wasserstand · ${pb.y>=0?"mehr Regen":"mehr Verdunstung"})</small>`, pb.y>=0?"#2e965a":"#d66028"));
     }
-    // Regatta an diesem Zeitpunkt
-    const hits = regatBandsAt(mc, mc.scales.x.getPixelForValue(t));
-    for(const ev of hits) out.push(`<div class="treg"><b>${ev.name}</b><br><small>${regDates(ev)} · ${ev.klassen.map(k=>k.klasse).join(", ")}</small></div>`);
   }
   return `<div class="th">${head}</div>` + out.join("");
 }
-function attachCrosshair(canvas, getChart){
-  const tip=$("regTip"); let raf=0;
+// Werteleisten über den Diagrammen (nur auf Touch-Geräten sichtbar, sonst schwebt das Infofenster an der Maus)
+const WISCH_HINWEIS = '<span class="hinweis">Zum Ablesen mit dem Finger über das Diagramm wischen.</span>';
+function crossHide(){
+  $("regTip").style.display = "none";
+  for(const id of ["roPegel","roRegen"]) $(id).innerHTML = WISCH_HINWEIS;
+  if(crossT===null) return;
+  crossT = null; if(chart) chart.draw(); if(rainChart) rainChart.draw();
+}
+function attachCrosshair(canvas, getChart, teil){
+  const tip=$("regTip"), leiste=$(teil==="pegel"?"roPegel":"roRegen"); let raf=0, start=null;
   const redraw=()=>{ if(raf) return; raf=requestAnimationFrame(()=>{ raf=0; if(chart) chart.draw(); if(rainChart) rainChart.draw(); }); };
-  const hide=()=>{ if(crossT!==null){ crossT=null; redraw(); } tip.style.display="none"; };
-  canvas.addEventListener("mousemove",e=>{
-    const ch=getChart(), a=ch&&ch.chartArea; if(!ch||!a) return;
-    const r=canvas.getBoundingClientRect(), px=e.clientX-r.left, py=e.clientY-r.top;
-    if(px<a.left || px>a.right || py<a.top || py>a.bottom){ hide(); return; }
+  // rand=true: beim Wischen über den Rand hinaus bleibt der erste bzw. letzte Wert stehen
+  const zeig=(e, rand)=>{
+    const ch=getChart(), a=ch&&ch.chartArea; if(!a) return;
+    const r=canvas.getBoundingClientRect(); let px=e.clientX-r.left; const py=e.clientY-r.top;
+    if(rand) px=Math.min(a.right, Math.max(a.left, px));
+    else if(px<a.left || px>a.right || py<a.top || py>a.bottom){ if(e.pointerType==="mouse") crossHide(); return; }
+    crossHide();
     crossT = ch.scales.x.getValueForPixel(px);
     redraw();
-    tip.innerHTML = crossHtml(crossT, px); tip.style.display = "block";
+    const html = crossHtml(crossT, px, teil);
+    if(e.pointerType!=="mouse" && leiste.offsetParent){ leiste.innerHTML = html; return; }
+    tip.innerHTML = html; tip.style.display = "block";
     const tw=tip.offsetWidth, th=tip.offsetHeight; let left=e.clientX+16, top=e.clientY+16;
     if(left+tw>innerWidth-8) left=Math.max(8,e.clientX-tw-16);
     if(top+th>innerHeight-8) top=Math.max(8,e.clientY-th-16);
     tip.style.left=left+"px"; tip.style.top=top+"px";
+  };
+  // Finger: waagerecht wischen oder antippen. Senkrechtes Wischen scrollt weiter die Seite (touch-action: pan-y).
+  canvas.addEventListener("pointerdown",e=>{ if(e.pointerType!=="mouse") start={x:e.clientX, y:e.clientY, wischt:false}; });
+  canvas.addEventListener("pointermove",e=>{
+    if(e.pointerType==="mouse"){ zeig(e); return; }
+    if(!start) return;
+    if(!start.wischt){
+      const dx=Math.abs(e.clientX-start.x), dy=Math.abs(e.clientY-start.y);
+      if(dx<6 || dx<dy) return;
+      start.wischt=true; try{ canvas.setPointerCapture(e.pointerId); }catch(_){}
+    }
+    zeig(e, true);
   });
-  canvas.addEventListener("mouseleave",hide);
+  canvas.addEventListener("pointerup",e=>{
+    if(e.pointerType==="mouse" || !start) return;
+    if(!start.wischt && Math.hypot(e.clientX-start.x, e.clientY-start.y)<10) zeig(e);
+    start=null;
+  });
+  canvas.addEventListener("pointercancel",()=>{ start=null; });
+  canvas.addEventListener("pointerleave",e=>{ if(e.pointerType==="mouse") crossHide(); });
 }
+// Angetippte Werte bleiben stehen, bis woanders hingetippt wird (Scrollen löst keinen Klick aus)
+document.addEventListener("click",e=>{ if(crossT!==null && !e.target.closest("#chart,#rainChart,.readout")) crossHide(); });
 
 /* ---- Jahresvergleich: mehrere Kalenderjahre übereinander, gemeinsame Achse Januar–Dezember ----
    Alle Jahre werden auf das Referenzjahr 2000 (Schaltjahr) abgebildet, damit gleiche Kalendertage senkrecht übereinanderliegen. */
@@ -764,7 +825,7 @@ function sollSeries(t0,t1){
 const sollCmAt = t => nnToCm(sollAt(sollVerts(t,t),t));
 
 function render(){
-  crossT = null; $("regTip").style.display = "none";                 // Zeiger/Tooltip beim Ansichtswechsel zurücksetzen
+  crossT = null; crossHide();                                        // Zeiger/Werte beim Ansichtswechsel zurücksetzen
   const {slice, pts, hpts, spts, t0, t1, lines} = view();
   const vals = slice.map(p=>p.v);
   if(vals.length){
@@ -878,6 +939,7 @@ function wbText(P, E, zeitraum){
 function renderRain(xmin, xmax, lines){
   const box=$("rainbox"), show = rainOn && rain.length>0 && xmin!==null;
   box.style.display = show ? "" : "none";
+  $("roRegen").hidden = !show;
   if(!show){ $("wbNote").style.display="none"; return; }
   const rp = rainPts(xmin, xmax), monthly = rainMonthly();
   if(!rainChart){
@@ -1321,8 +1383,8 @@ function initYears(){
   });
 }
 
-attachCrosshair($("chart"),()=>chart);
-attachCrosshair($("rainChart"),()=>rainChart);
+attachCrosshair($("chart"),()=>chart,"pegel");
+attachCrosshair($("rainChart"),()=>rainChart,"regen");
 
 /* ---- Regatta-Vergleich: wiederkehrende Regatten (>= 3 Ausgaben) über die Jahre ----
    Linien: Tagesmittel des Pegels von 7 Tagen vor bis 7 Tage nach dem ersten Regattatag. Tabelle/Balken: Mittel der Regattatage. */
