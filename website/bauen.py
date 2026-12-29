@@ -48,6 +48,8 @@ EXTRA_CSS = """
   /* Regen und Verdunstung sind zugeklappt, bis der Besucher sie öffnet */
   .regenknopf{width:100%;margin-top:8px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:.92rem;cursor:pointer}
   .regenzu #rainbox,.regenzu #wbNote{display:none!important}
+  /* Die Jahreskurve unter der Karte gäbe es doppelt (großes Diagramm oben): nur Abspielen und Zeitregler */
+  #tlChartBox{display:none!important}
   .rechtl details{margin-top:6px} .rechtl summary{font-size:11.5px;padding:4px 10px}
   .rechtl{margin:18px 2px 4px;padding-top:10px;border-top:1px solid var(--line,#d0d7de);font-size:11.5px;line-height:1.5;color:var(--muted)}
   .rechtl b{color:inherit}
@@ -127,10 +129,24 @@ def seite_bauen() -> str:
     s = re.sub(r'<div class="card">(\n    <!-- Bedienleiste)', r'<div class="card regenzu">\1', s, count=1)
     if 'class="card regenzu"' not in s:
         sys.exit("Fehler: Diagrammkarte nicht gefunden (index.html geändert?)")
+    s = ersetzen(s, 'aria-pressed="true">Jahresverlauf</button>', 'aria-pressed="true">Zeitraffer</button>')
     s = ersetzen(s, "</style>\n</head>", EXTRA_CSS + "</style>\n</head>")
     # Datenschutz: nichts im Browser des Besuchers speichern (kein localStorage), Einstellungen gelten nur für den Besuch
     s = ersetzen(s, "<style>", SPEICHER_AUS + "<style>")
     return s
+
+
+# Weitere Boote nur für die Vereinsseite (Tiefgang mit Schwert/Ruder unten); gleiche Tiefgänge fasst die Seite zusammen
+VEREINSBOOTE = (("Vaurien", 1.00), ("FJ", 1.05), ("Conger", 1.10), ("FD", 1.12), ("Seerose", 1.15), ("S-Kreuzer", 1.15))
+
+
+def boote_ergaenzen():
+    ziel = DIST / "data" / "bootsklassen.json"
+    boote = json.loads(ziel.read_text(encoding="utf-8"))
+    da = {b["name"] for b in boote}
+    boote += [{"name": n, "tiefgang_m": t, "geprueft": True, "quelle": "Angabe des Vereins (Schwert/Ruder unten)"}
+              for n, t in VEREINSBOOTE if n not in da]
+    ziel.write_text(json.dumps(boote, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def prognose_holen():
@@ -157,6 +173,7 @@ def main():
     shutil.copytree(WEB / "lib", DIST / "lib")
     shutil.copytree(ROOT / "karte", DIST / "karte")
     shutil.copytree(ROOT / "data", DIST / "data", ignore=shutil.ignore_patterns("regatten.json"))
+    boote_ergaenzen()
     if behalten:
         (DIST / "data" / "prognose.json").write_bytes(behalten)
     prognose_holen()
