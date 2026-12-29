@@ -129,6 +129,12 @@ def seite_bauen() -> str:
     s = re.sub(r'<div class="card">(\n    <!-- Bedienleiste)', r'<div class="card regenzu">\1', s, count=1)
     if 'class="card regenzu"' not in s:
         sys.exit("Fehler: Diagrammkarte nicht gefunden (index.html geändert?)")
+    # Kürzeres Infofenster: ohne Quellzeile, Soll nur als Abweichung, Regen/Verdunstung/Bilanz nur bei geöffnetem Regenfeld
+    s = ersetzen(s, 'out.push(`<div class="tsrc">Quelle: ${cand.src}</div>`);', '')
+    s = ersetzen(s, '`${fm(nnM(soll))} m ü. NN · <b class="${dev>=0?"up2":"dn2"}">', '`<b class="${dev>=0?"up2":"dn2"}">')
+    s = ersetzen(s, "const ok = p => p && Math.abs(p.x-t) <= tol;",
+                 'const zu = !!document.querySelector(".regenzu"), ok = p => !zu && p && Math.abs(p.x-t) <= tol;')
+    s = ersetzen(s, '(b ? ` · Bilanz ${sg(b.y)} mm` : "")', '(b && !document.querySelector(".regenzu") ? ` · Bilanz ${sg(b.y)} mm` : "")')
     s = ersetzen(s, 'aria-pressed="true">Jahresverlauf</button>', 'aria-pressed="true">Zeitraffer</button>')
     s = ersetzen(s, "</style>\n</head>", EXTRA_CSS + "</style>\n</head>")
     # Datenschutz: nichts im Browser des Besuchers speichern (kein localStorage), Einstellungen gelten nur für den Besuch
