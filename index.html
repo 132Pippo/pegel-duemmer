@@ -645,14 +645,19 @@ function crossHtml(t, px, teil){          // teil: "pegel" (oberes Diagramm) ode
     const ok = p => p && Math.abs(p.x-t) <= tol;
     const unit = monthly ? "mm im Monat" : "mm";
     const fR = dsOf(rc)[5] && nearestPt(dsOf(rc)[5].data,t), fE = dsOf(rc)[6] && nearestPt(dsOf(rc)[6].data,t), fB = dsOf(rc)[7] && nearestPt(dsOf(rc)[7].data,t);
-    if(ok(fR)){
+    // Am Übergang liegen Messtag und Vorhersagetag beide in Reichweite: nur den näheren zeigen, sonst wechseln die Zeilen hin und her
+    const abst = p => ok(p) ? Math.abs(p.x-t) : Infinity;
+    const vorher = abst(fR) < Math.min(abst(pr), abst(pe));
+    const tag = vorher ? fR : ok(pr) ? pr : ok(pe) ? pe : null;       // Überschrift = Tag der gezeigten Werte
+    if(tag && !monthly) head = fWd.format(tag.x);
+    if(vorher){
       out.push(row("Regen (Vorhersage)", `${fm(fR.y,1)} mm`, css("--rain")));
       if(ok(fE)) out.push(row("Verdunstung (Vorhersage)", `${fm(Math.abs(fE.y),1)} mm`, css("--evap")));
       if(ok(fB)) out.push(row("Bilanz (Prognose)", `<b class="${fB.y>=0?"up2":"dn2"}">${sg(fB.y)} mm</b> <small>(${sg(fB.y/10)} cm Wasserstand, ohne Zufluss/Wehr)</small>`, fB.y>=0?"#2e965a":"#d66028"));
     }
-    if(rainOn && ok(pr)) out.push(row("Regen", `${fm(pr.y,1)} ${unit}`, css("--rain")));
-    if(ok(pe)) out.push(row("Verdunstung", `${fm(Math.abs(pe.y),1)} ${unit} <small>(geschätzt)</small>`, css("--evap")));
-    if(ok(pb)){
+    if(!vorher && rainOn && ok(pr)) out.push(row("Regen", `${fm(pr.y,1)} ${unit}`, css("--rain")));
+    if(!vorher && ok(pe)) out.push(row("Verdunstung", `${fm(Math.abs(pe.y),1)} ${unit} <small>(geschätzt)</small>`, css("--evap")));
+    if(!vorher && ok(pb)){
       const what = monthly ? "Bilanz im Monat" : (yearSel ? "Bilanz seit 1.1." : "Bilanz seit Beginn");
       out.push(row(what, `<b class="${pb.y>=0?"up2":"dn2"}">${sg(pb.y)} mm</b> <small>(${sg(pb.y/10)} cm Wasserstand · ${pb.y>=0?"mehr Regen":"mehr Verdunstung"})</small>`, pb.y>=0?"#2e965a":"#d66028"));
     }
