@@ -119,12 +119,13 @@
   .tlbadge{position:absolute;left:10px;top:10px;z-index:2;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;
     padding:6px 12px;line-height:1.35;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:.85rem}
   .tlbadge b{display:block;font-size:1.05rem}
-  .tlauf{display:block;width:100%;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:.95rem;cursor:pointer}
-  .tlauf[hidden],.tlbar[hidden],.tlchart[hidden]{display:none}
-  .tlbar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:10px}
-  .tlbar select{font:inherit;font-size:.9rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}
-  .tlbar input[type=range]{flex:1;min-width:160px}
-  .tlbar .ctl{min-width:130px;font:inherit;font-size:.9rem;padding:6px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
+  .tlbar[hidden],.tlchart[hidden],.tlheute[hidden]{display:none}
+  .tlbar{display:flex;flex-wrap:wrap;gap:8px 6px;align-items:center;margin-top:10px}
+  .tlbar select{font:inherit;font-size:.9rem;padding:6px 4px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}
+  .tlzeile{display:flex;flex-basis:100%;gap:10px;align-items:center}
+  .tlzeile input[type=range]{flex:1;min-width:0}
+  .tlheute{font:inherit;font-size:.9rem;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);cursor:pointer}
+  .tlbar .ctl{font:inherit;font-size:.9rem;padding:6px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
   .tlchart{position:relative;height:130px;margin-top:4px}
   /* Kopfleiste und Reiter */
   .kopf{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;justify-content:space-between;background:#12394a;color:#fff;border-radius:12px;padding:10px 16px;margin-bottom:10px}
@@ -169,7 +170,7 @@
     body[data-tab=karte] .seeTitel{display:none}
     body[data-tab=karte] .wrap{padding:8px}
     body[data-tab=karte] .tabp[data-tab=karte].card, body[data-tab=karte] .tabp[data-tab=karte] .card{padding:10px}
-    #seeMap{height:calc(100vh - 365px)!important;height:calc(100dvh - 365px)!important;min-height:300px}
+    #seeMap{height:calc(100vh - 400px)!important;height:calc(100dvh - 400px)!important;min-height:300px}
     #tlBar{margin-top:8px}
   }
 </style>
@@ -246,11 +247,10 @@
     <div class="note" id="seeInfo">Karte wird geladen…</div>
     <div class="controls">
       <label>Boot <select id="seeFlach" aria-label="Bootsklasse: zu flache Stellen markieren"><option value="0">keines</option></select></label>
-      <details class="einst"><summary>Einstellen</summary>
+      <details class="einst"><summary>Wasserstand ändern</summary>
         <div class="zeile">
           <label>Wasserstand <input type="range" id="seePegel" min="150" max="240" step="1" style="vertical-align:middle"> <b id="seePegelTxt"></b></label>
           <button type="button" class="ctl" id="seeNow">aktuell</button>
-        <label>Dauer Zeitraffer <select id="tlDur"><option value="60">1 Minute</option><option value="30" selected>30 Sekunden</option><option value="15">15 Sekunden</option></select></label>
         </div>
       </details>
     </div>
@@ -259,11 +259,11 @@
       <div id="seeMap" style="height:min(62vh,620px);border-radius:10px;overflow:hidden;touch-action:none"></div>
       <div class="tlbadge" id="tlBadge" hidden></div>
     </div>
-    <button type="button" class="tlauf" id="tlOpen" aria-expanded="false" aria-controls="tlBar" hidden>Verlauf abspielen &#9662;</button>
     <div class="tlbar" id="tlBar" hidden>
       <button type="button" class="ctl" id="tlPlay">&#9654; Abspielen</button>
-      <label>Jahr <select id="tlYear"></select></label>
-      <input type="range" id="tlPos" min="0" max="364" value="0" step="1" aria-label="Tag im Jahr">
+      <select id="tlYear" aria-label="Jahr"></select>
+      <select id="tlDur" aria-label="Dauer des Zeitraffers"><option value="60">60 Sek.</option><option value="30" selected>30 Sek.</option><option value="15">15 Sek.</option></select>
+      <div class="tlzeile"><input type="range" id="tlPos" min="0" max="364" value="0" step="1" aria-label="Tag im Jahr"><button type="button" class="tlheute" id="tlHeute" hidden>Heute</button></div>
     </div>
     <div class="tlchart" id="tlChartBox" hidden><canvas id="tlChart"></canvas></div>
     <div class="note" id="seeTip" style="text-align:center;margin-top:6px">Auf den See tippen für die Tiefe an dieser Stelle.</div>
@@ -1478,7 +1478,7 @@ function initTimelapse(){
     tlI = Math.max(0, Math.min(tlDays.length-1, i)); pos.value = tlI;
     const o=tlDays[tlI], d=fDate.format(o.t);
     if(onMap){
-      const badge=$("tlBadge"); badge.hidden=false;
+      const badge=$("tlBadge"); badge.hidden=false; $("tlHeute").hidden=false;
       badge.innerHTML = `<b>${d} · ${fm(tiefeM(o.v))} m tief</b>`;
       window.seeSetzen?.(o.v, `Zeitraffer: Stand am ${d}`);
       
@@ -1521,16 +1521,9 @@ function initTimelapse(){
   pos.addEventListener("input",()=>{ stop(); show(+pos.value,true); });
   window.tlHalt = stop;                                                          // beim Verlassen des Reiters
   window.tlNeu = ()=>{ if(!$("tlBadge").hidden) show(tlI,true); };               // Bootswahl geändert
-  window.tlStop = ()=>{ stop(); $("tlBadge").hidden=true; };                    // Wasserstand-Regler / "aktuell" beenden den Zeitraffer
-  const auf=$("tlOpen"); auf.hidden=false;
-  auf.onclick = () => {
-    const zu = !$("tlBar").hidden;
-    $("tlBar").hidden=$("tlChartBox").hidden=zu;
-    auf.setAttribute("aria-expanded", String(!zu));
-    auf.innerHTML = zu ? "Verlauf abspielen &#9662;" : "Verlauf schließen &#9652;";
-    if(zu) $("seeNow").click();                                                  // zurück zum aktuellen Pegel
-    else tlChart.draw();
-  };
+  window.tlStop = ()=>{ stop(); $("tlBadge").hidden=true; $("tlHeute").hidden=true; };                    // Wasserstand-Regler / "aktuell" beenden den Zeitraffer
+  $("tlHeute").addEventListener("click",()=>{ sel.value=list[0]; load(sel.value); show(tlDays.length-1,false); $("seeNow").click(); });  // zurück zum aktuellen Pegel
+  $("tlBar").hidden=$("tlChartBox").hidden=false;
   load(sel.value);
   show(tlDays.length-1, false);                                                // Zeiger auf den neuesten Tag
 }
