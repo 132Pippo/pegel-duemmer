@@ -6,7 +6,9 @@ import { OrbitControls } from './OrbitControls.js';
 import { initGestures } from './gesten.js';
 
 // Wassertiefe in m -> Farbe
-const DEPTH = [[0, '#eef8e4'], [0.5, '#c6ecdc'], [1, '#8fd6d8'], [1.5, '#55b3d2'], [2, '#3286bd'], [2.5, '#205d9b'], [3.5, '#112f63']];
+// Stufenloser Verlauf; zwischen 0,7 und 1,3 m (der größte Teil des Sees) alle 10 cm ein deutlich anderer Ton
+const DEPTH = [[0, '#f4f8dc'], [0.5, '#d2eeb9'], [0.7, '#a2dfba'], [0.8, '#6fcdc0'], [0.9, '#48b6c8'], [1, '#359bc6'], [1.1, '#2c7fb9'],
+  [1.2, '#2a62a8'], [1.3, '#2b4894'], [1.5, '#29307a'], [2, '#1e1f5a'], [3.5, '#0e0f33']];
 const DRY = '#d9c99a', FLAT = '#e8883a', LAKE = '#5f9fc7';
 const LAND = [[0, '#c5d29a'], [10, '#b1c183'], [50, '#a2a877'], [150, '#8f8a68']];
 const FOREST = ['#7f9b55', '#4a7a3f', '#2f5a37'];
