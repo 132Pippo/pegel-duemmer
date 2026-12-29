@@ -7,8 +7,8 @@ import { initGestures } from './gesten.js';
 
 // Wassertiefe in m -> Farbe
 // Stufenloser Verlauf; zwischen 0,7 und 1,3 m (der größte Teil des Sees) alle 10 cm ein deutlich anderer Ton
-const DEPTH = [[0, '#f4f8dc'], [0.5, '#d2eeb9'], [0.7, '#a2dfba'], [0.8, '#6fcdc0'], [0.9, '#48b6c8'], [1, '#359bc6'], [1.1, '#2c7fb9'],
-  [1.2, '#2a62a8'], [1.3, '#2b4894'], [1.5, '#29307a'], [2, '#1e1f5a'], [3.5, '#0e0f33']];
+const DEPTH = [[0, '#fbfde9'], [0.5, '#e8f7cd'], [0.7, '#cbefcb'], [0.8, '#a9e6d3'], [0.9, '#8ad8dc'], [1, '#71c6e0'], [1.1, '#5cb0da'],
+  [1.2, '#4b98cf'], [1.3, '#4080c0'], [1.5, '#366aad'], [2, '#2b528f'], [3.5, '#1d3566']];
 const DRY = '#d9c99a', FLAT = '#e8883a', LAKE = '#5f9fc7';
 const LAND = [[0, '#c5d29a'], [10, '#b1c183'], [50, '#a2a877'], [150, '#8f8a68']];
 const FOREST = ['#7f9b55', '#4a7a3f', '#2f5a37'];
