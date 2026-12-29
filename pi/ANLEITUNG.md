@@ -4,6 +4,27 @@ Der Pi holt regelmäßig die Pegelwerte, speichert sie im Archiv (`data/`) und l
 GitHub hoch. Dadurch wird die Seite https://132pippo.github.io/pegel-duemmer/ sofort neu
 veröffentlicht. Der GitHub-Job bleibt als Reserve bestehen.
 
+## Empfohlen: nur anstoßen (ersetzt den App-Job unten)
+
+Der Pi stößt alle 30 Minuten nur den GitHub-Lauf an (`pi/anstossen.sh`). GitHub holt die Werte selbst.
+Der Pi holt nichts von GitHub und führt keinen Code von dort aus. Die Vereins-Website bleibt unverändert.
+
+1. **Token anlegen (macht der Nutzer selbst):** GitHub > Settings > Developer settings >
+   Fine-grained tokens > Generate new token. Repository access: *Only select repositories* > `pegel-duemmer`.
+   Permissions > Repository > **Actions: Read and write**, sonst nichts. Ablaufdatum merken.
+2. **Feste Kopie anlegen:**
+   `mkdir -p ~/pegel-anstoss && cp ~/projekte/pegel/pegel-duemmer/pi/anstossen.sh ~/pegel-anstoss/`
+3. **Token speichern (macht der Nutzer selbst, nicht im Chat):**
+   `( umask 077; read -rsp "Token: " T; echo "$T" > ~/pegel-anstoss/token )`
+4. **Probelauf:** `bash ~/pegel-anstoss/anstossen.sh; tail -n 1 ~/pegel-anstoss/anstossen.log` ("Angestoßen.")
+5. **Cron (`crontab -e`):** die Zeile mit `pegel-duemmer/pi/aktualisieren.sh` ersetzen durch
+   `*/30 * * * * /bin/bash /home/BENUTZER/pegel-anstoss/anstossen.sh`
+   Die Zeile mit `verein-aktualisieren.sh` bleibt.
+6. **Aufräumen, wenn es läuft:** auf GitHub den Deploy-Key des Pi löschen (Projekt > Settings > Deploy keys), dann
+   `git -C ~/projekte/pegel/pegel-duemmer remote set-url origin https://github.com/132Pippo/pegel-duemmer.git`
+
+Die Abschnitte bis "Vereins-Website" beschreiben den bisherigen Weg.
+
 ## Was der Pi dafür braucht
 
 - Python 3.10 oder neuer (`python3 --version`), `git`, `flock` und `cron`
