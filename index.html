@@ -1604,7 +1604,7 @@ new IntersectionObserver((entries, observer) => {
     el("seeLegend").innerHTML = `<span style="display:block;width:100%;font-size:.8rem"><span style="display:block;max-width:420px;margin:0 auto"><span class="boatslabel">Tiefe (m)</span>`
       + `<span style="display:block;height:12px;border:1px solid var(--line);background:linear-gradient(to right,${verlauf})"></span>`
       + `<span style="display:block;position:relative;height:1.3em">${marken}</span></span></span>`
-      + sw(map.flatColor, "schraffiert: zu flach für das Boot") + " " + sw(map.dryColor, "trocken") + " " + sw("#6f8f4a", "Naturschutzgebiet (gesperrt)") + " " + sw("#f57c00", "Tonnenkreis") + ' <span style="font-size:.8rem">· dunkle Linien: Tiefenlinien alle 10 cm</span>';
+      + sw(map.flatColor, "schraffiert: zu flach für das Boot") + " " + sw(map.dryColor, "trocken") + " " + sw("#6f8f4a", "Naturschutzgebiet (gesperrt)") + " " + sw("#f57c00", "Tonnenkreis") + ' <span style="font-size:.8rem">· dunkle Linien: Tiefenlinien alle 25 cm</span>';
     zeigen();
   }).catch(e => { el("seeInfo").textContent = "Die 3D-Karte konnte nicht geladen werden."; console.warn(e); });
 }, { rootMargin: "300px" }).observe(el("seeCard"));
