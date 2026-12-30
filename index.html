@@ -650,16 +650,18 @@ function crossHtml(t, px, teil){          // teil: "pegel" (oberes Diagramm) ode
     const vorher = abst(fR) < Math.min(abst(pr), abst(pe));
     const tag = vorher ? fR : ok(pr) ? pr : ok(pe) ? pe : null;       // Überschrift = Tag der gezeigten Werte
     if(tag && !monthly) head = fWd.format(tag.x);
+    // Gleiche Zeilennamen wie bei Messwerten, sonst bricht die Werteleiste am Handy anders um und springt in der Höhe
+    const bilName = monthly ? "Bilanz im Monat" : (yearSel ? "Bilanz seit 1.1." : "Bilanz seit Beginn");
     if(vorher){
-      out.push(row("Regen (Vorhersage)", `${fm(fR.y,1)} mm`, css("--rain")));
-      if(ok(fE)) out.push(row("Verdunstung (Vorhersage)", `${fm(Math.abs(fE.y),1)} mm`, css("--evap")));
-      if(ok(fB)) out.push(row("Bilanz (Prognose)", `<b class="${fB.y>=0?"up2":"dn2"}">${sg(fB.y)} mm</b> <small>(${sg(fB.y/10)} cm Wasserstand, ohne Zufluss/Wehr)</small>`, fB.y>=0?"#2e965a":"#d66028"));
+      head += " · Vorhersage";
+      out.push(row("Regen", `${fm(fR.y,1)} mm`, css("--rain")));
+      if(ok(fE)) out.push(row("Verdunstung", `${fm(Math.abs(fE.y),1)} mm`, css("--evap")));
+      if(ok(fB)) out.push(row(bilName, `<b class="${fB.y>=0?"up2":"dn2"}">${sg(fB.y)} mm</b> <small>(${sg(fB.y/10)} cm Wasserstand, ohne Zufluss/Wehr)</small>`, fB.y>=0?"#2e965a":"#d66028"));
     }
     if(!vorher && rainOn && ok(pr)) out.push(row("Regen", `${fm(pr.y,1)} ${unit}`, css("--rain")));
     if(!vorher && ok(pe)) out.push(row("Verdunstung", `${fm(Math.abs(pe.y),1)} ${unit} <small>(geschätzt)</small>`, css("--evap")));
     if(!vorher && ok(pb)){
-      const what = monthly ? "Bilanz im Monat" : (yearSel ? "Bilanz seit 1.1." : "Bilanz seit Beginn");
-      out.push(row(what, `<b class="${pb.y>=0?"up2":"dn2"}">${sg(pb.y)} mm</b> <small>(${sg(pb.y/10)} cm Wasserstand · ${pb.y>=0?"mehr Regen":"mehr Verdunstung"})</small>`, pb.y>=0?"#2e965a":"#d66028"));
+      out.push(row(bilName, `<b class="${pb.y>=0?"up2":"dn2"}">${sg(pb.y)} mm</b> <small>(${sg(pb.y/10)} cm Wasserstand · ${pb.y>=0?"mehr Regen":"mehr Verdunstung"})</small>`, pb.y>=0?"#2e965a":"#d66028"));
     }
   }
   return `<div class="th">${head}</div>` + out.join("");
