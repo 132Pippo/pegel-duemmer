@@ -655,13 +655,13 @@ function crossHtml(t, px, teil){          // teil: "pegel" (oberes Diagramm) ode
     if(vorher){
       head += " · Vorhersage";
       out.push(row("Regen", `${fm(fR.y,1)} mm`, css("--rain")));
-      if(ok(fE)) out.push(row("Verdunstung", `${fm(Math.abs(fE.y),1)} mm`, css("--evap")));
-      if(ok(fB)) out.push(row(bilName, `<b class="${fB.y>=0?"up2":"dn2"}">${sg(fB.y)} mm</b> <small>(${sg(fB.y/10)} cm Wasserstand, ohne Zufluss/Wehr)</small>`, fB.y>=0?"#2e965a":"#d66028"));
+      if(ok(fE)) out.push(row("Verdunstung", `${fm(Math.abs(fE.y),1)} mm <small>(geschätzt)</small>`, css("--evap")));
+      if(ok(fB)) out.push(row(bilName, `<b class="${fB.y>=0?"up2":"dn2"}">${sg(fB.y)} mm</b> <small>(${sg(fB.y/10)} cm Wasserstand)</small>`, fB.y>=0?"#2e965a":"#d66028"));
     }
     if(!vorher && rainOn && ok(pr)) out.push(row("Regen", `${fm(pr.y,1)} ${unit}`, css("--rain")));
     if(!vorher && ok(pe)) out.push(row("Verdunstung", `${fm(Math.abs(pe.y),1)} ${unit} <small>(geschätzt)</small>`, css("--evap")));
     if(!vorher && ok(pb)){
-      out.push(row(bilName, `<b class="${pb.y>=0?"up2":"dn2"}">${sg(pb.y)} mm</b> <small>(${sg(pb.y/10)} cm Wasserstand · ${pb.y>=0?"mehr Regen":"mehr Verdunstung"})</small>`, pb.y>=0?"#2e965a":"#d66028"));
+      out.push(row(bilName, `<b class="${pb.y>=0?"up2":"dn2"}">${sg(pb.y)} mm</b> <small>(${sg(pb.y/10)} cm Wasserstand)</small>`, pb.y>=0?"#2e965a":"#d66028"));
     }
   }
   return `<div class="th">${head}</div>` + out.join("");
