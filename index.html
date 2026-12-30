@@ -77,7 +77,8 @@
   .chartbox{position:relative;height:460px}
   .rainbox{position:relative;height:235px;margin-top:6px}
   .wbnote{font-size:.9rem;margin:8px 0 0;line-height:1.45}
-  .wbnote .wblabel{color:var(--muted)}
+  .wbnote .wblabel{color:var(--muted);display:block}
+  .wbnote .wberg{white-space:nowrap} .wbnote .wbz{display:block} .wbnote .wbfc{margin-top:8px}
   .wbnote .gain{color:var(--gain-text)} .wbnote .loss{color:var(--loss-text)}
   .wbnote small{color:var(--muted)}
   .regtip{position:fixed;display:none;z-index:50;max-width:min(420px,calc(100vw - 24px));background:var(--card);color:var(--text);
@@ -939,9 +940,9 @@ function cmpNote(lines){
 // Klartext zur Wasserbilanz (1 mm Wasserspalte = 0,1 cm Wasserstand)
 function wbText(P, E, zeitraum){
   const d = P-E, plus = d>=0, s = plus ? "+" : "−";
-  return `<span class="wblabel">Wasserbilanz ${zeitraum}:</span> Regen ${fm(P,0)} mm − Verdunstung ${fm(E,0)} mm = `
-    + `<b class="${plus?"gain":"loss"}">${s}${fm(Math.abs(d),0)} mm (${s}${fm(Math.abs(d)/10,1)} cm Wasserstand) · `
-    + `${plus?"mehr Regen als Verdunstung":"mehr Verdunstung als Regen"}</b>`;
+  return `<span class="wblabel">Wasserbilanz ${zeitraum}:</span> Regen ${fm(P,0)} mm − Verdunstung ${fm(E,0)} mm `
+    + `<span class="wberg">= <b class="${plus?"gain":"loss"}">${s}${fm(Math.abs(d),0)} mm (${s}${fm(Math.abs(d)/10,1)} cm Pegel)</b></span>`
+    + `<small class="wbz">${plus?"Mehr Regen als Verdunstung":"Mehr Verdunstung als Regen"}</small>`;
 }
 function renderRain(xmin, xmax, lines){
   const box=$("rainbox"), show = rainOn && rain.length>0 && xmin!==null;
@@ -1105,8 +1106,8 @@ function renderRain(xmin, xmax, lines){
   } else note.style.display = "none";
   if(fd.length){
     const dP = fd.reduce((a,p)=>a+p.P,0), dE = fd.reduce((a,p)=>a+p.E,0), dB = dP-dE;
-    note.innerHTML += `<div class="wbfc"><span class="wblabel">Vorhersage (nächste ${fd.length} Tage, Open-Meteo):</span> Regen ${fm(dP,0)} mm − Verdunstung ${fm(dE,0)} mm = `
-      + `<b class="${dB>=0?"gain":"loss"}">${dB>=0?"+":"−"}${fm(Math.abs(dB),0)} mm</b> <small>(${dB>=0?"+":"−"}${fm(Math.abs(dB)/10,1)} cm Wasserstand, ohne Zufluss der Hunte und Wehrsteuerung)</small></div>`;
+    note.innerHTML += `<div class="wbfc"><span class="wblabel">Vorhersage (nächste ${fd.length} Tage, Open-Meteo):</span> Regen ${fm(dP,0)} mm − Verdunstung ${fm(dE,0)} mm `
+      + `<span class="wberg">= <b class="${dB>=0?"gain":"loss"}">${dB>=0?"+":"−"}${fm(Math.abs(dB),0)} mm (${dB>=0?"+":"−"}${fm(Math.abs(dB)/10,1)} cm Pegel)</b></span><small class="wbz">Ohne Zufluss der Hunte und ohne Wehr</small></div>`;
     note.style.display = "";
   }
   const wbOn = bLine.length>0 && bAxis==="y2";                     // Summenlinie auf der rechten Achse
