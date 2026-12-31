@@ -5087,6 +5087,20 @@
    ],
    "quelle": "manage2sail",
    "url": "https://manage2sail.com/de-DE/event/73d5f70b-14ae-43aa-8c8a-e7d67ec142d8"
+  },
+  {
+   "start": "2027-08-21",
+   "end": "2027-08-22",
+   "name": "Haubentaucher",
+   "revier": "Dümmersee",
+   "veranstalter": "N.062 SVH",
+   "klassen": [
+    {
+     "klasse": "Klassen siehe manage2sail"
+    }
+   ],
+   "quelle": "manage2sail",
+   "url": "https://manage2sail.com/de-DE/event/b1d8637f-19bd-484c-8e7e-9b92d42dad79"
   }
  ],
  "quelle_kommend": "manage2sail.com (Vereinsseiten SVH und SCC), abgerufen am 31.12.2026"
