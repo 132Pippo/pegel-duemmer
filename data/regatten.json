@@ -5019,6 +5019,20 @@
    ]
   },
   {
+   "start": "2027-03-26",
+   "end": "2027-03-27",
+   "name": "Osterhasen Cup",
+   "revier": "Dümmersee",
+   "veranstalter": "N.176 SCC",
+   "klassen": [
+    {
+     "klasse": "Klassen siehe manage2sail"
+    }
+   ],
+   "quelle": "manage2sail",
+   "url": "https://manage2sail.com/de-DE/event/9aae8bec-cd89-48c4-ab5f-1e8684dc6dc6"
+  },
+  {
    "start": "2027-04-10",
    "end": "2027-04-11",
    "name": "Dümmer Dobben",
@@ -5031,6 +5045,20 @@
    ],
    "quelle": "manage2sail",
    "url": "https://manage2sail.com/de-DE/event/8c9c2365-cdd0-4634-8138-d7d2ffaf256c"
+  },
+  {
+   "start": "2027-04-24",
+   "end": "2027-04-25",
+   "name": "Leineweber Pokal",
+   "revier": "Dümmersee",
+   "veranstalter": "N.176 SCC",
+   "klassen": [
+    {
+     "klasse": "Klassen siehe manage2sail"
+    }
+   ],
+   "quelle": "manage2sail",
+   "url": "https://manage2sail.com/de-DE/event/6c354b61-de7b-4b4c-b06c-eec9d94ac248"
   },
   {
    "start": "2027-05-01",
