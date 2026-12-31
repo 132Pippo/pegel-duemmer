@@ -5019,6 +5019,20 @@
    ]
   },
   {
+   "start": "2027-04-10",
+   "end": "2027-04-11",
+   "name": "Dümmer Dobben",
+   "revier": "Dümmersee",
+   "veranstalter": "N.176 SCC",
+   "klassen": [
+    {
+     "klasse": "Klassen siehe manage2sail"
+    }
+   ],
+   "quelle": "manage2sail",
+   "url": "https://manage2sail.com/de-DE/event/8c9c2365-cdd0-4634-8138-d7d2ffaf256c"
+  },
+  {
    "start": "2027-05-01",
    "end": "2027-05-02",
    "name": "Kupferne Rohrdommel, Glasenuhr der OK-Jollen",
@@ -5059,6 +5073,20 @@
    ],
    "quelle": "manage2sail",
    "url": "https://manage2sail.com/de-DE/event/499852c1-1c98-4566-9062-cfe732f45f65"
+  },
+  {
+   "start": "2027-06-12",
+   "end": "2027-06-13",
+   "name": "Clarholzer Leuchtturm, Clarholzer Seerose",
+   "revier": "Dümmersee",
+   "veranstalter": "N.176 SCC",
+   "klassen": [
+    {
+     "klasse": "Klassen siehe manage2sail"
+    }
+   ],
+   "quelle": "manage2sail",
+   "url": "https://manage2sail.com/de-DE/event/73d5f70b-14ae-43aa-8c8a-e7d67ec142d8"
   }
  ],
  "quelle_kommend": "manage2sail.com (Vereinsseiten SVH und SCC), abgerufen am 31.12.2026"
